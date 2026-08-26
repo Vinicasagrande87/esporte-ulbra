@@ -1,0 +1,4 @@
+{
+  "outputDirectory": "dist/esporte-front/browser",
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+}

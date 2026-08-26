@@ -12,3 +12,21 @@ ion-tabs > ion-router-outlet {
   display: none;
   pointer-events: none;
 }
+
+/*
+ * So em builds geradas por "ng build" (producao ou dev - nao acontece no "ng serve"), o
+ * ".tabs-inner" (div interna do ion-tabs que envolve o outlet de verdade) fica com altura 0
+ * mesmo com "flex: 1" no seu CSS - o ion-tabs (flex-direction:column, position:absolute,
+ * inset:0) e a ion-tab-bar ficam com o tamanho certo, so o .tabs-inner nao cresce para
+ * preencher o espaco. Forcamos aqui via posicionamento absoluto (deixando so a faixa da
+ * tab-bar de fora), que nao depende do calculo de flex-grow que esta falhando.
+ */
+ion-tabs > .tabs-inner {
+  // !important porque o CSS interno "escopado" do proprio ion-tabs (com uma classe extra tipo
+  // .sc-ion-tabs-md) tem especificidade maior que este seletor e sobrescreveria isso sem forcar
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 56px !important; // altura padrao da ion-tab-bar
+}

@@ -1,0 +1,35 @@
+.banner {
+  height: 200px;
+  background: var(--ion-color-light, #f4f5f8);
+}
+
+.cabecalho-quadra {
+  margin-bottom: 1.5rem;
+
+  h1 {
+    margin: 0 0 0.2rem;
+    font-size: 1.3rem;
+  }
+
+  .tipo {
+    margin: 0 0 0.2rem;
+    text-transform: capitalize;
+    color: var(--ion-color-medium);
+  }
+
+  .valor {
+    margin: 0 0 0.4rem;
+    font-weight: 700;
+    color: var(--ion-color-success);
+  }
+
+  .descricao {
+    margin: 0;
+    color: var(--ion-color-medium);
+  }
+}
+
+.titulo-agenda {
+  font-size: 1.1rem;
+  margin-bottom: 0.5rem;
+}

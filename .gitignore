@@ -1,0 +1,5 @@
+# Arquivos de sistema/IDE (as pastas back/ e front/ ja tem seus proprios .gitignore especificos)
+.DS_Store
+Thumbs.db
+.vscode/
+*.log

@@ -1,0 +1,33 @@
+<svg class="icone-bola" viewBox="0 0 64 64" aria-hidden="true">
+  <circle cx="32" cy="32" r="28" [attr.fill]="corCirculo" />
+
+  @switch (visual.icone) {
+    @case ('volei') {
+      <path d="M32,4 Q12,32 32,60" fill="none" stroke="white" stroke-width="3" />
+      <path d="M32,4 Q52,32 32,60" fill="none" stroke="white" stroke-width="3" />
+      <path d="M5,26 Q32,36 59,26" fill="none" stroke="white" stroke-width="3" />
+    }
+    @case ('futsal') {
+      <polygon points="32,18 42,25 38,37 26,37 22,25" fill="white" />
+      <path d="M32,4 L32,18 M22,25 L9,21 M42,25 L55,21 M26,37 L20,52 M38,37 L44,52"
+            stroke="white" stroke-width="2.5" fill="none" />
+    }
+    @case ('basquete') {
+      <path d="M32,4 L32,60 M4,32 L60,32" stroke="rgba(0,0,0,0.55)" stroke-width="3" />
+      <path d="M8,12 Q32,32 8,52" fill="none" stroke="rgba(0,0,0,0.55)" stroke-width="3" />
+      <path d="M56,12 Q32,32 56,52" fill="none" stroke="rgba(0,0,0,0.55)" stroke-width="3" />
+    }
+    @case ('tenis') {
+      <path d="M6,20 Q32,8 58,20" fill="none" stroke="white" stroke-width="3" />
+      <path d="M6,44 Q32,56 58,44" fill="none" stroke="white" stroke-width="3" />
+    }
+    @case ('futvolei') {
+      <path d="M10,42 Q32,54 54,42" fill="none" stroke="white" stroke-width="3" />
+      <path d="M32,4 Q46,32 32,60" fill="none" stroke="white" stroke-width="2.5" />
+      <path d="M50,10 A8,8 0 0 1 58,18" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" />
+    }
+    @default {
+      <!-- Esporte sem icone especifico cadastrado: so a bola lisa na cor padrao -->
+    }
+  }
+</svg>

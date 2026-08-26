@@ -1,0 +1,38 @@
+<ion-content [fullscreen]="true" class="home-content">
+  <!-- Faixa de titulo, separada da faixa de imagens para o texto nunca sobrepor os esportes -->
+  <div class="titulo-topo">
+    <app-logo-ulbra class="logo-canto"></app-logo-ulbra>
+    <h1>Complexo Esportivo</h1>
+    <p>Reserve sua quadra em poucos cliques</p>
+  </div>
+
+  <!-- Header dividido 3x2, uma faixa por esporte. Clicar leva direto pra quadra daquele esporte,
+       onde o usuario ve a agenda e so pede login na hora de reservar de verdade. -->
+  <div class="header-esportes">
+    @for (esporte of esportes; track esporte.nome) {
+      <a class="secao-esporte" [routerLink]="linkDoEsporte(esporte.tipo)" [style.background]="corDoEsporte(esporte.tipo)">
+        <app-foto-esporte class="foto-fundo" [tipo]="esporte.tipo"></app-foto-esporte>
+        <span class="nome-esporte">{{ esporte.nome }}</span>
+      </a>
+    }
+  </div>
+
+  <!-- Estrutura do complexo: reforca comodidades que nao aparecem nas fotos das quadras -->
+  <div class="estrutura">
+    <h2>Nossa Estrutura</h2>
+    <div class="grade-estrutura">
+      @for (item of estrutura; track item.titulo) {
+        <div class="item-estrutura">
+          <ion-icon [name]="item.icone" aria-hidden="true"></ion-icon>
+          <h3>{{ item.titulo }}</h3>
+          <p>{{ item.descricao }}</p>
+        </div>
+      }
+    </div>
+  </div>
+
+  <!-- Acesso do admin: discreto, so texto pequeno no rodape, sem chamar atencao de quem so quer ver as quadras -->
+  <footer class="rodape">
+    <a routerLink="/login">Acesso administrador</a>
+  </footer>
+</ion-content>

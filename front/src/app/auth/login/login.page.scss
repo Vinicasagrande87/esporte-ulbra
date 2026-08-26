@@ -1,0 +1,17 @@
+.tela-login {
+  max-width: 420px; // limita a largura em telas grandes (desktop), mantendo o formulario legivel
+  margin: 0 auto; // centraliza o bloco horizontalmente
+
+  h1 {
+    margin-top: 2rem;
+  }
+}
+
+.mensagem-erro {
+  color: var(--ion-color-danger); // usa a cor de erro padrao do tema Ionic
+}
+
+.link-cadastro {
+  text-align: center;
+  margin-top: 1.5rem;
+}

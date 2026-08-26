@@ -1,0 +1,19 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-title>Perfil</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding">
+  <ion-list *ngIf="usuario() as u">
+    <ion-item>
+      <ion-label>
+        <h2>{{ u.nome }}</h2>
+        <p>{{ u.email }}</p>
+        <p>Perfil: {{ u.role === 'admin' ? 'Administrador' : 'Cliente' }}</p>
+      </ion-label>
+    </ion-item>
+  </ion-list>
+
+  <ion-button expand="block" color="danger" class="ion-margin-top" (click)="sair()">Sair</ion-button>
+</ion-content>

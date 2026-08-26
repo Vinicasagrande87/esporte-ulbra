@@ -1,0 +1,48 @@
+.grade-quadras {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1.25rem;
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.card-quadra {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--ion-color-light-shade, #e0e0e0);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+
+  &:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12);
+  }
+}
+
+.capa {
+  height: 140px;
+  background: var(--ion-color-light, #f4f5f8);
+}
+
+.info {
+  padding: 1rem;
+
+  h2 {
+    margin: 0 0 0.25rem;
+    font-size: 1.1rem;
+  }
+
+  .tipo {
+    margin: 0 0 0.4rem;
+    text-transform: capitalize;
+    color: var(--ion-color-medium);
+  }
+
+  .valor {
+    margin: 0;
+    font-weight: 700;
+    color: var(--ion-color-success);
+  }
+}

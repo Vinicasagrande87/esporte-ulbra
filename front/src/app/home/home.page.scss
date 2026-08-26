@@ -1,0 +1,124 @@
+.home-content {
+  --background: var(--ion-background-color, #fff);
+}
+
+// Faixa solida com o titulo, acima das cores dos esportes (nunca sobrepoe o texto de nenhuma faixa)
+.titulo-topo {
+  position: relative;
+  text-align: center;
+  padding: 2.5rem 1.5rem 2rem;
+  background: #123a2b; // verde bem escuro, remete a grama/quadra sem competir com as cores abaixo
+  color: #fff;
+
+  h1 {
+    font-size: 2rem;
+    font-weight: 700;
+    margin: 0 0 0.4rem;
+  }
+
+  p {
+    margin: 0;
+    font-size: 1.05rem;
+    opacity: 0.9;
+  }
+}
+
+.logo-canto {
+  position: absolute;
+  top: 0.9rem;
+  left: 1rem;
+  width: 48px;
+  height: 48px;
+}
+
+// Header dividido em grade 3 colunas x 2 linhas, uma faixa por esporte, tamanho uniforme
+.header-esportes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.secao-esporte {
+  position: relative;
+  display: block;
+  aspect-ratio: 1 / 1; // mantem cada faixa quadrada, uniforme entre si
+  overflow: hidden;
+  color: #fff;
+  text-decoration: none; // e um <a>, mas nao deve parecer link de texto
+}
+
+.foto-fundo {
+  position: absolute;
+  inset: 0;
+}
+
+.nome-esporte {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 0.6rem 0.4rem;
+  text-align: center;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: #fff;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.75), rgba(0, 0, 0, 0)); // legibilidade por cima da foto
+}
+
+// Secao "Nossa Estrutura": reforca comodidades que nao aparecem nas fotos das quadras
+.estrutura {
+  padding: 2.5rem 1.5rem 3rem;
+  text-align: center;
+  background: var(--ion-color-light, #f4f5f8);
+
+  h2 {
+    margin: 0 0 1.75rem;
+    font-size: 1.4rem;
+  }
+}
+
+.grade-estrutura {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.5rem;
+  max-width: 800px;
+  margin: 0 auto;
+
+  @media (max-width: 620px) {
+    grid-template-columns: 1fr; // empilha em telas pequenas
+  }
+}
+
+.item-estrutura {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+
+  ion-icon {
+    font-size: 2.5rem;
+    color: #1e824c; // mesmo verde da faixa de acoes, reforca a identidade visual
+  }
+
+  h3 {
+    margin: 0;
+    font-size: 1rem;
+  }
+
+  p {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--ion-color-medium);
+  }
+}
+
+// Acesso do admin: link discreto, pequeno e sem destaque, so pra quem ja sabe que precisa dele
+.rodape {
+  text-align: center;
+  padding: 1.25rem;
+
+  a {
+    font-size: 0.8rem;
+    color: var(--ion-color-medium);
+    text-decoration: none;
+  }
+}

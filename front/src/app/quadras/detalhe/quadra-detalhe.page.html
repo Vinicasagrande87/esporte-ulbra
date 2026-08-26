@@ -1,0 +1,32 @@
+<ion-header>
+  <ion-toolbar color="success">
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/quadras" text=""></ion-back-button>
+    </ion-buttons>
+    <ion-title>{{ quadra()?.nome || 'Quadra' }}</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  @if (quadra(); as q) {
+    <div class="banner">
+      <app-foto-esporte [tipo]="q.tipo_esporte"></app-foto-esporte>
+    </div>
+
+    <div class="ion-padding">
+      <div class="cabecalho-quadra">
+        <div>
+          <h1>{{ q.nome }}</h1>
+          <p class="tipo">{{ q.tipo_esporte }}</p>
+          <p class="valor">R$ {{ q.valor_hora }} / hora</p>
+          @if (q.descricao) {
+            <p class="descricao">{{ q.descricao }}</p>
+          }
+        </div>
+      </div>
+
+      <h2 class="titulo-agenda">Disponibilidade</h2>
+      <app-calendario-disponibilidade [quadras]="[q]"></app-calendario-disponibilidade>
+    </div>
+  }
+</ion-content>

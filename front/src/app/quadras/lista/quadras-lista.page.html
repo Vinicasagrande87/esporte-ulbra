@@ -1,0 +1,27 @@
+<ion-header>
+  <ion-toolbar color="success">
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/" text=""></ion-back-button>
+    </ion-buttons>
+    <ion-title>Nossas Quadras</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding">
+  <div class="grade-quadras">
+    @for (quadra of quadras(); track quadra.id) {
+      <a class="card-quadra" [routerLink]="['/quadras', quadra.id]">
+        <div class="capa">
+          <app-foto-esporte [tipo]="quadra.tipo_esporte"></app-foto-esporte>
+        </div>
+        <div class="info">
+          <h2>{{ quadra.nome }}</h2>
+          <p class="tipo">{{ quadra.tipo_esporte }}</p>
+          <p class="valor">R$ {{ quadra.valor_hora }} / hora</p>
+        </div>
+      </a>
+    } @empty {
+      <p>Nenhuma quadra disponível no momento.</p>
+    }
+  </div>
+</ion-content>

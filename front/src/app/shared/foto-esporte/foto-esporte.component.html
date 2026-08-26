@@ -1,0 +1,5 @@
+@if (visual.foto) {
+  <img class="foto" [src]="visual.foto" [alt]="tipo" />
+} @else {
+  <app-icone-bola class="fallback" [tipo]="tipo"></app-icone-bola>
+}

@@ -1,0 +1,45 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-title>Minhas Reservas</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding">
+  <h2>Horarios fixos</h2>
+  <ion-list *ngIf="recorrencias().length > 0; else semRecorrencia">
+    <ion-item *ngFor="let recorrencia of recorrencias()">
+      <ion-label>
+        Toda {{ nomeDiaSemana(recorrencia.dia_semana) }}, {{ recorrencia.hora_inicio }} - {{ recorrencia.hora_fim }}
+        <p>Desde {{ recorrencia.data_inicio }}<span *ngIf="recorrencia.data_fim"> ate {{ recorrencia.data_fim }}</span></p>
+      </ion-label>
+      <ion-badge slot="end" [color]="recorrencia.ativa ? 'success' : 'medium'">
+        {{ recorrencia.ativa ? 'Ativa' : 'Encerrada' }}
+      </ion-badge>
+      <ion-button *ngIf="recorrencia.ativa" slot="end" color="danger" fill="clear" (click)="cancelarRecorrencia(recorrencia)">
+        Encerrar
+      </ion-button>
+    </ion-item>
+  </ion-list>
+  <ng-template #semRecorrencia>
+    <p>Voce ainda nao tem nenhum horario fixo cadastrado.</p>
+  </ng-template>
+
+  <h2 class="ion-margin-top">Reservas avulsas</h2>
+  <ion-list *ngIf="reservas().length > 0; else semReserva">
+    <ion-item *ngFor="let reserva of reservas()">
+      <ion-label>
+        {{ reserva.data }} · {{ reserva.hora_inicio }} - {{ reserva.hora_fim }}
+        <p>Valor: R$ {{ reserva.valor_cobrado }} · Pagamento: {{ reserva.status_pagamento }}</p>
+      </ion-label>
+      <ion-badge slot="end" [color]="reserva.status === 'cancelada' ? 'medium' : 'success'">
+        {{ reserva.status }}
+      </ion-badge>
+      <ion-button *ngIf="reserva.status !== 'cancelada'" slot="end" color="danger" fill="clear" (click)="cancelarReserva(reserva)">
+        Cancelar
+      </ion-button>
+    </ion-item>
+  </ion-list>
+  <ng-template #semReserva>
+    <p>Voce ainda nao tem nenhuma reserva.</p>
+  </ng-template>
+</ion-content>

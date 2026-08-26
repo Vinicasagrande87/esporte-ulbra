@@ -1,0 +1,53 @@
+<div class="filtros">
+  <!-- Select da quadra: some se so houver uma quadra ativa, nao ha o que escolher -->
+  <ion-item *ngIf="quadras.length > 1">
+    <ion-label>Quadra</ion-label>
+    <ion-select [(ngModel)]="quadraSelecionadaId" (ionChange)="aoTrocarQuadra()" interface="popover">
+      <ion-select-option *ngFor="let quadra of quadras" [value]="quadra.id">{{ quadra.nome }}</ion-select-option>
+    </ion-select>
+  </ion-item>
+
+  <!-- Calendario mensal inline: ao clicar num dia, dispara aoTrocarData com a nova data -->
+  <ion-datetime
+    presentation="date"
+    [value]="dataSelecionada()"
+    (ionChange)="aoTrocarData($event.detail.value)"
+  ></ion-datetime>
+</div>
+
+<p class="mensagem-erro" *ngIf="erro()">{{ erro() }}</p>
+
+<ion-spinner *ngIf="carregando()" name="crescent"></ion-spinner>
+
+<!-- Grade de horarios do dia escolhido: cada linha e um slot de 1 hora -->
+<ion-list *ngIf="!carregando()">
+  <ion-item *ngFor="let slot of slots()" [class]="'slot slot-' + slot.situacao">
+    <ion-label>
+      {{ slot.horaInicio }} - {{ slot.horaFim }}
+      <p *ngIf="slot.situacao === 'manutencao'">Quadra em manutencao</p>
+      <p *ngIf="slot.situacao === 'ocupada'">
+        Ocupado
+        <!-- Admin ve quem reservou: visitante sem login mostra os dados de contato informados -->
+        <ng-container *ngIf="modoAdmin && slot.reserva?.nome_visitante">
+          — {{ slot.reserva?.nome_visitante }} · {{ slot.reserva?.telefone_visitante }}
+        </ng-container>
+      </p>
+      <p *ngIf="slot.situacao === 'minha'">Sua reserva</p>
+    </ion-label>
+
+    <!-- Slot livre: reservar nao exige login (quem nao esta logado informa os dados no formulario) -->
+    <ion-button *ngIf="slot.situacao === 'livre'" slot="end" (click)="reservar(slot)">
+      Reservar
+    </ion-button>
+
+    <!-- Reserva do proprio cliente: sempre pode cancelar -->
+    <ion-button *ngIf="slot.situacao === 'minha'" slot="end" color="danger" fill="outline" (click)="cancelar(slot)">
+      Cancelar
+    </ion-button>
+
+    <!-- Reserva de outro cliente: so o admin pode cancelar -->
+    <ion-button *ngIf="slot.situacao === 'ocupada' && modoAdmin" slot="end" color="danger" fill="outline" (click)="cancelar(slot)">
+      Cancelar
+    </ion-button>
+  </ion-item>
+</ion-list>

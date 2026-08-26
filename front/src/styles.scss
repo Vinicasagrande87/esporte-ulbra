@@ -1,0 +1,14 @@
+/* You can add global styles to this file, and also import other style files */
+
+/*
+ * Ionic's <ion-tabs> sempre cria um <ion-router-outlet> interno proprio, mesmo quando ja
+ * recebemos um explicitamente no template (ver github.com/ionic-team/ionic-framework/issues/21748).
+ * Esse outlet extra fica vazio, mas herda o CSS global de ion-router-outlet (position:absolute,
+ * cobrindo a tela toda) e acaba capturando cliques que deveriam ir para o conteudo real.
+ * O outlet de verdade sempre fica dentro de ".tabs-inner"; o fantasma e filho direto de ion-tabs,
+ * entao o seletor abaixo neutraliza so ele, sem afetar o outlet que realmente exibe as paginas.
+ */
+ion-tabs > ion-router-outlet {
+  display: none;
+  pointer-events: none;
+}

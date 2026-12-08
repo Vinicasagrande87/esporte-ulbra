@@ -12,13 +12,16 @@ export class ReservaService {
   constructor(private http: HttpClient) {}
 
   // GET /reservas - admin ve todas (filtros opcionais), cliente ve so as proprias (o backend decide isso)
-  listar(filtros: { quadra_id?: number; data?: string } = {}): Observable<Reserva[]> {
+  listar(filtros: { quadra_id?: number; data?: string; status?: string } = {}): Observable<Reserva[]> {
     let params = new HttpParams(); // monta a query string de forma segura
     if (filtros.quadra_id) {
       params = params.set('quadra_id', filtros.quadra_id); // filtra por quadra, se informado
     }
     if (filtros.data) {
       params = params.set('data', filtros.data); // filtra por data, se informado
+    }
+    if (filtros.status) {
+      params = params.set('status', filtros.status); // ex: "pendente" = fila de confirmacao do admin
     }
     return this.http.get<Reserva[]>(this.base, { params });
   }
@@ -32,6 +35,11 @@ export class ReservaService {
   // POST /reservas - cria uma reserva avulsa
   criar(dados: NovaReserva): Observable<Reserva> {
     return this.http.post<Reserva>(this.base, dados);
+  }
+
+  // PATCH /reservas/:id/confirmar - admin confirma uma reserva pendente (ex: apos receber o sinal)
+  confirmar(id: number): Observable<Reserva> {
+    return this.http.patch<Reserva>(`${this.base}/${id}/confirmar`, {});
   }
 
   // PATCH /reservas/:id/cancelar - cancela uma reserva (dono ou admin, validado no backend)

@@ -30,9 +30,13 @@ async function criar(req, res, next) {
     if (dia_semana < 0 || dia_semana > 6) {
       throw new AppError('dia_semana deve ser um numero entre 0 (domingo) e 6 (sabado)', 400);
     }
+    if (hora_inicio >= hora_fim) {
+      throw new AppError('Horario de inicio deve ser anterior ao horario de fim', 400);
+    }
 
     // Admin pode cadastrar recorrencia em nome de outro usuario; cliente so para si mesmo
-    const usuarioId = req.usuario.role === 'admin' && req.body.usuario_id ? req.body.usuario_id : req.usuario.id;
+    const ehAdmin = req.usuario.role === 'admin';
+    const usuarioId = ehAdmin && req.body.usuario_id ? req.body.usuario_id : req.usuario.id;
 
     const [{ id }] = await db('reservas_recorrentes')
       .insert({
@@ -49,7 +53,8 @@ async function criar(req, res, next) {
     const recorrencia = await db('reservas_recorrentes').where({ id }).first(); // recarrega a recorrencia criada
 
     // Gera de imediato as ocorrencias futuras na tabela "reservas"
-    const { criadas, puladas } = await reservaService.gerarOcorrencias(db, recorrencia);
+    // Do cliente: ocorrencias pendentes (aguardam o admin); do admin: ja confirmadas
+    const { criadas, puladas } = await reservaService.gerarOcorrencias(db, recorrencia, { confirmar: ehAdmin });
 
     return res.status(201).json({ recorrencia, ocorrencias_criadas: criadas, ocorrencias_puladas: puladas });
   } catch (erro) {
@@ -60,12 +65,22 @@ async function criar(req, res, next) {
 // PATCH /recorrencias/:id/cancelar - encerra a serie inteira (nao afeta ocorrencias ja passadas)
 async function cancelar(req, res, next) {
   try {
-    const recorrencia = await reservaService.cancelarRecorrencia(db, req.params.id); // aplica a regra de negocio 6
+    const recorrencia = await reservaService.cancelarRecorrencia(db, req.params.id, req.usuario); // aplica a regra de negocio 6
     return res.json(recorrencia);
   } catch (erro) {
     return next(erro);
   }
 }
 
+// PATCH /recorrencias/:id/confirmar - admin confirma de uma vez as ocorrencias futuras pendentes da serie
+async function confirmar(req, res, next) {
+  try {
+    const resultado = await reservaService.confirmarRecorrencia(db, req.params.id);
+    return res.json(resultado);
+  } catch (erro) {
+    return next(erro);
+  }
+}
+
 // Exporta as funcoes do controller
-module.exports = { listar, criar, cancelar };
+module.exports = { listar, criar, cancelar, confirmar };

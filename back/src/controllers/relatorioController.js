@@ -9,7 +9,7 @@ async function faturamento(req, res, next) {
 
     let consulta = db('reservas')
       .join('quadras', 'quadras.id', 'reservas.quadra_id') // junta para trazer o nome da quadra
-      .where('reservas.status', '!=', 'cancelada') // reserva cancelada nao gera faturamento
+      .where('reservas.status', 'confirmada') // so reserva confirmada pelo admin gera faturamento
       .select('quadras.id as quadra_id', 'quadras.nome as quadra_nome')
       .sum('reservas.valor_cobrado as total_faturado') // soma o valor cobrado
       .count('reservas.id as total_reservas') // conta quantas reservas entraram na soma
@@ -36,7 +36,7 @@ async function ocupacao(req, res, next) {
 
     let consulta = db('reservas')
       .join('quadras', 'quadras.id', 'reservas.quadra_id')
-      .where('reservas.status', '!=', 'cancelada') // so conta reserva que de fato ocupou a quadra
+      .where('reservas.status', 'confirmada') // so conta reserva confirmada (pendente ainda pode ser recusada)
       .select('quadras.id as quadra_id', 'quadras.nome as quadra_nome')
       .count('reservas.id as total_reservas')
       .groupBy('quadras.id', 'quadras.nome');
@@ -113,7 +113,7 @@ async function resumoFinanceiro(req, res, next) {
     const { data_inicio, data_fim } = req.query; // periodo opcional
 
     // Soma o faturamento (reservas nao canceladas) no periodo
-    let consultaFaturamento = db('reservas').where('status', '!=', 'cancelada');
+    let consultaFaturamento = db('reservas').where('status', 'confirmada');
     if (data_inicio) consultaFaturamento = consultaFaturamento.andWhere('data', '>=', data_inicio);
     if (data_fim) consultaFaturamento = consultaFaturamento.andWhere('data', '<=', data_fim);
     const { total_faturado: faturamento } = await consultaFaturamento.sum('valor_cobrado as total_faturado').first();

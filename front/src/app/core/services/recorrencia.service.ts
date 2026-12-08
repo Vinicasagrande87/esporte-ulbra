@@ -29,6 +29,11 @@ export class RecorrenciaService {
     return this.http.post<RespostaCriacaoRecorrencia>(this.base, dados);
   }
 
+  // PATCH /recorrencias/:id/confirmar - admin confirma todas as ocorrencias futuras pendentes da serie
+  confirmar(id: number): Observable<{ recorrencia: Recorrencia; confirmadas: number }> {
+    return this.http.patch<{ recorrencia: Recorrencia; confirmadas: number }>(`${this.base}/${id}/confirmar`, {});
+  }
+
   // PATCH /recorrencias/:id/cancelar - encerra a serie inteira (nao afeta ocorrencias ja passadas)
   cancelar(id: number): Observable<Recorrencia> {
     return this.http.patch<Recorrencia>(`${this.base}/${id}/cancelar`, {});

@@ -16,28 +16,40 @@
 </div>
 
 <p class="mensagem-erro" *ngIf="erro()">{{ erro() }}</p>
+<p class="mensagem-aviso" *ngIf="aviso()">{{ aviso() }}</p>
 
 <ion-spinner *ngIf="carregando()" name="crescent"></ion-spinner>
 
 <!-- Grade de horarios do dia escolhido: cada linha e um slot de 1 hora -->
 <ion-list *ngIf="!carregando()">
-  <ion-item *ngFor="let slot of slots()" [class]="'slot slot-' + slot.situacao">
+  <ion-item *ngFor="let slot of slots()" [class]="'slot slot-' + slot.situacao + (slot.pendente ? ' slot-pendente' : '')">
     <ion-label>
       {{ slot.horaInicio }} - {{ slot.horaFim }}
       <p *ngIf="slot.situacao === 'manutencao'">Quadra em manutencao</p>
       <p *ngIf="slot.situacao === 'ocupada'">
-        Ocupado
-        <!-- Admin ve quem reservou: visitante sem login mostra os dados de contato informados -->
-        <ng-container *ngIf="modoAdmin && slot.reserva?.nome_visitante">
-          — {{ slot.reserva?.nome_visitante }} · {{ slot.reserva?.telefone_visitante }}
+        {{ slot.pendente ? 'Reservado (aguardando confirmacao)' : 'Ocupado' }}
+        <!-- Admin ve quem reservou (conta do cliente, ou dados de visitante em reservas antigas) -->
+        <ng-container *ngIf="modoAdmin && (slot.reserva?.nome_usuario || slot.reserva?.nome_visitante)">
+          — {{ slot.reserva?.nome_usuario || slot.reserva?.nome_visitante }}
+          · {{ slot.reserva?.telefone_usuario || slot.reserva?.telefone_visitante }}
+          <ng-container *ngIf="slot.pendente && slot.reserva?.valor_sinal">
+            · sinal R$ {{ slot.reserva?.valor_sinal | number: '1.2-2' }}
+          </ng-container>
         </ng-container>
       </p>
-      <p *ngIf="slot.situacao === 'minha'">Sua reserva</p>
+      <p *ngIf="slot.situacao === 'minha'">
+        {{ slot.pendente ? 'Sua reserva (aguardando confirmacao)' : 'Sua reserva (confirmada)' }}
+      </p>
     </ion-label>
 
-    <!-- Slot livre: reservar nao exige login (quem nao esta logado informa os dados no formulario) -->
+    <!-- Slot livre: sem login, o botao leva para o login/cadastro antes de reservar -->
     <ion-button *ngIf="slot.situacao === 'livre'" slot="end" (click)="reservar(slot)">
       Reservar
+    </ion-button>
+
+    <!-- Admin confirma reserva pendente (ex: apos receber o sinal) -->
+    <ion-button *ngIf="modoAdmin && slot.pendente && slot.situacao !== 'livre'" slot="end" color="success" (click)="confirmar(slot)">
+      Confirmar
     </ion-button>
 
     <!-- Reserva do proprio cliente: sempre pode cancelar -->
@@ -45,9 +57,9 @@
       Cancelar
     </ion-button>
 
-    <!-- Reserva de outro cliente: so o admin pode cancelar -->
+    <!-- Reserva de outro cliente: so o admin pode cancelar (pendente: recusar) -->
     <ion-button *ngIf="slot.situacao === 'ocupada' && modoAdmin" slot="end" color="danger" fill="outline" (click)="cancelar(slot)">
-      Cancelar
+      {{ slot.pendente ? 'Recusar' : 'Cancelar' }}
     </ion-button>
   </ion-item>
 </ion-list>

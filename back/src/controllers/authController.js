@@ -23,8 +23,9 @@ async function registrar(req, res, next) {
   try {
     const { nome, email, senha, telefone } = req.body; // dados enviados pelo formulario
 
-    if (!nome || !email || !senha) {
-      throw new AppError('Nome, email e senha sao obrigatorios', 400); // validacao basica de entrada
+    if (!nome || !email || !senha || !telefone) {
+      // telefone e obrigatorio: e por ele que o admin combina o sinal e confirma a reserva
+      throw new AppError('Nome, email, telefone e senha sao obrigatorios', 400); // validacao basica de entrada
     }
 
     const existente = await db('usuarios').where({ email }).first(); // verifica se o email ja existe

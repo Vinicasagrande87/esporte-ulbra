@@ -1,14 +1,17 @@
 // Componente compartilhado entre cliente e admin: mostra um calendario mensal para escolher o dia
 // e, abaixo, a grade de horarios daquele dia (livre / ocupado / em manutencao) para uma quadra.
-// O cliente ve e reserva horarios livres; o admin ve todas as reservas e pode cancelar qualquer uma.
+// O cliente ve e reserva horarios livres (a reserva fica pendente ate o admin confirmar); o admin ve
+// todas as reservas, confirma as pendentes e pode cancelar/recusar qualquer uma. Sem login, so ve.
 import { Component, EventEmitter, Input, OnChanges, Output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms'; // usado pelo ngModel do ion-select
-import { AlertController, IonicModule } from '@ionic/angular';
+import { Router } from '@angular/router';
+import { IonicModule } from '@ionic/angular';
 import { Quadra } from '../../core/models/quadra.model';
-import { Reserva, VisitanteReserva } from '../../core/models/reserva.model';
+import { Disponibilidade, Reserva } from '../../core/models/reserva.model';
 import { ReservaService } from '../../core/services/reserva.service';
 import { AuthService } from '../../core/services/auth.service';
+import { ConfiguracaoService } from '../../core/services/configuracao.service';
 
 // Horario de funcionamento do complexo: usado para gerar a grade de slots de 1h
 const HORA_ABERTURA = 7; // 07:00
@@ -22,7 +25,8 @@ interface Slot {
   horaInicio: string; // ex: "10:00"
   horaFim: string; // ex: "11:00"
   situacao: SituacaoSlot; // define a cor/acao disponivel no template
-  reserva?: Reserva; // presente quando o slot esta ocupado, para permitir cancelar
+  reserva?: Disponibilidade['ocupados'][number]; // presente quando o slot esta ocupado
+  pendente?: boolean; // reserva aguardando confirmacao do admin
 }
 
 @Component({
@@ -44,11 +48,13 @@ export class CalendarioDisponibilidadeComponent implements OnChanges {
   slots = signal<Slot[]>([]); // grade de horarios calculada para a quadra/data escolhidas
   carregando = signal(false); // controla o spinner enquanto busca a disponibilidade
   erro = signal<string | null>(null); // mensagem de erro (ex: conflito ao tentar reservar)
+  aviso = signal<string | null>(null); // mensagem de sucesso (ex: reserva enviada, pague o sinal)
 
   constructor(
     private reservaService: ReservaService,
     private authService: AuthService,
-    private alertController: AlertController
+    private configuracaoService: ConfiguracaoService,
+    private router: Router
   ) {}
 
   // Quando a lista de quadras chega (via @Input), seleciona a primeira automaticamente
@@ -100,7 +106,7 @@ export class CalendarioDisponibilidadeComponent implements OnChanges {
   }
 
   // Gera a grade de horarios de 1h dentro do horario de funcionamento, cruzando com as reservas ocupadas
-  private montarSlots(ocupados: Reserva[], emManutencao: boolean): Slot[] {
+  private montarSlots(ocupados: Disponibilidade['ocupados'], emManutencao: boolean): Slot[] {
     const usuarioLogado = this.authService.usuario();
     const slots: Slot[] = [];
 
@@ -113,85 +119,64 @@ export class CalendarioDisponibilidadeComponent implements OnChanges {
         continue; // dia inteiro bloqueado, nao ha o que cruzar com reservas
       }
 
-      // Procura uma reserva que ocupe este slot especifico (mesmo horario de inicio)
-      const reservaDoSlot = ocupados.find((r) => r.hora_inicio === horaInicio);
+      // Procura uma reserva que ocupe este slot especifico (mesmo horario de inicio).
+      // slice(0, 5): o Postgres devolve "10:00:00", o SQLite "10:00"
+      const reservaDoSlot = ocupados.find((r) => r.hora_inicio.slice(0, 5) === horaInicio);
 
       if (!reservaDoSlot) {
         slots.push({ horaInicio, horaFim, situacao: 'livre' });
       } else {
-        const ehMinha = reservaDoSlot.usuario_id === usuarioLogado?.id;
-        slots.push({ horaInicio, horaFim, situacao: ehMinha ? 'minha' : 'ocupada', reserva: reservaDoSlot });
+        const ehMinha = usuarioLogado != null && reservaDoSlot.usuario_id === usuarioLogado.id;
+        slots.push({
+          horaInicio,
+          horaFim,
+          situacao: ehMinha ? 'minha' : 'ocupada',
+          reserva: reservaDoSlot,
+          pendente: reservaDoSlot.status === 'pendente',
+        });
       }
     }
 
     return slots;
   }
 
-  // Clica em um slot livre para reservar. Reservar NAO exige login: quem esta logado reserva
-  // direto (a conta ja identifica quem e); quem nao esta logado informa os dados de contato
-  // na hora, num formulario simples, e a reserva e criada do mesmo jeito (regra de negocio 8).
+  // Clica em um slot livre para reservar. Reservar exige conta: sem login, manda para o login
+  // (com volta para esta mesma pagina depois de entrar ou se cadastrar).
   reservar(slot: Slot): void {
     if (slot.situacao !== 'livre' || !this.quadraSelecionadaId()) {
       return; // so reserva slot livre, com quadra escolhida
     }
 
-    if (this.authService.usuario()) {
-      this.criarReserva(slot); // ja logado: sabe quem e, reserva direto
-    } else {
-      this.abrirFormularioVisitante(slot); // sem login: pede nome/telefone/email/endereco antes
+    if (!this.authService.usuario()) {
+      this.router.navigate(['/login'], { queryParams: { returnUrl: this.router.url } });
+      return;
     }
+
+    this.criarReserva(slot);
   }
 
-  // Mostra um alerta com os campos de contato do visitante (sem login) antes de reservar
-  private async abrirFormularioVisitante(slot: Slot): Promise<void> {
-    const alerta = await this.alertController.create({
-      header: 'Seus dados para reservar',
-      message: `${slot.horaInicio} - ${slot.horaFim}`,
-      inputs: [
-        { name: 'nome', type: 'text', placeholder: 'Nome completo' },
-        { name: 'telefone', type: 'tel', placeholder: 'Telefone para contato' },
-        { name: 'email', type: 'email', placeholder: 'Email' },
-        { name: 'endereco', type: 'text', placeholder: 'Endereço' },
-      ],
-      buttons: [
-        { text: 'Cancelar', role: 'cancel' },
-        {
-          text: 'Reservar',
-          handler: (dados: VisitanteReserva) => {
-            if (!dados.nome || !dados.telefone || !dados.email || !dados.endereco) {
-              this.erro.set('Preencha nome, telefone, email e endereço para reservar.');
-              return false; // mantem o alerta aberto ate preencher tudo
-            }
-            this.criarReserva(slot, dados);
-            return true;
-          },
-        },
-      ],
-    });
-
-    await alerta.present();
-  }
-
-  // Cria a reserva de fato: com o visitante informado (sem login) ou como o usuario logado
-  private criarReserva(slot: Slot, visitante?: VisitanteReserva): void {
+  // Cria a reserva como o usuario logado. Do cliente, ela nasce pendente: avisa que precisa
+  // aguardar a confirmacao e, se houver sinal, quanto e para qual chave Pix pagar.
+  private criarReserva(slot: Slot): void {
     const quadraId = this.quadraSelecionadaId();
     if (!quadraId) {
       return;
     }
 
     this.erro.set(null);
+    this.aviso.set(null);
     this.reservaService
       .criar({
         quadra_id: quadraId,
         data: this.dataFormatada(),
         hora_inicio: slot.horaInicio,
         hora_fim: slot.horaFim,
-        ...visitante,
       })
       .subscribe({
-        next: () => {
+        next: (reserva) => {
           this.carregarDisponibilidade(); // atualiza a grade com o novo horario ocupado
           this.alterou.emit(); // avisa a pagina-pai (ex: atualizar "minhas reservas")
+          this.mostrarAvisoReserva(reserva);
         },
         error: (erro) => {
           // 409 = conflito de horario (outra pessoa reservou entre a busca e o clique)
@@ -200,9 +185,49 @@ export class CalendarioDisponibilidadeComponent implements OnChanges {
       });
   }
 
+  // Monta a mensagem pos-reserva: confirmada direto (admin) ou pendente, com as instrucoes do sinal
+  private mostrarAvisoReserva(reserva: Reserva): void {
+    if (reserva.status === 'confirmada') {
+      this.aviso.set('Reserva criada e confirmada.');
+      return;
+    }
+
+    const sinal = Number(reserva.valor_sinal);
+    if (!sinal) {
+      this.aviso.set('Reserva enviada! Ela fica pendente ate o complexo confirmar.');
+      return;
+    }
+
+    this.configuracaoService.obter().subscribe({
+      next: (config) => {
+        const pix = config.chave_pix ? ` via Pix (chave: ${config.chave_pix})` : '';
+        this.aviso.set(
+          `Reserva enviada! Para confirmar, pague o sinal de R$ ${sinal.toFixed(2)}${pix}. Ela fica pendente ate o complexo confirmar o pagamento.`
+        );
+      },
+      error: () => this.aviso.set(`Reserva enviada! Pague o sinal de R$ ${sinal.toFixed(2)} para o complexo confirmar.`),
+    });
+  }
+
+  // Admin confirma uma reserva pendente (ex: depois de receber o sinal)
+  confirmar(slot: Slot): void {
+    if (!slot.reserva?.id) {
+      return;
+    }
+
+    this.erro.set(null);
+    this.reservaService.confirmar(slot.reserva.id).subscribe({
+      next: () => {
+        this.carregarDisponibilidade();
+        this.alterou.emit();
+      },
+      error: () => this.erro.set('Nao foi possivel confirmar esta reserva.'),
+    });
+  }
+
   // Cancela a reserva de um slot ocupado (dono da reserva ou admin, o backend valida a permissao)
   cancelar(slot: Slot): void {
-    if (!slot.reserva) {
+    if (!slot.reserva?.id) {
       return;
     }
 

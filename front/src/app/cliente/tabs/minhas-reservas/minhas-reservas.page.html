@@ -29,10 +29,17 @@
     <ion-item *ngFor="let reserva of reservas()">
       <ion-label>
         {{ reserva.data }} · {{ reserva.hora_inicio }} - {{ reserva.hora_fim }}
-        <p>Valor: R$ {{ reserva.valor_cobrado }} · Pagamento: {{ reserva.status_pagamento }}</p>
+        <p *ngIf="reserva.nome_quadra">{{ reserva.nome_quadra }}</p>
+        <p>Valor: R$ {{ reserva.valor_cobrado | number: '1.2-2' }} · Pagamento: {{ reserva.status_pagamento }}</p>
+        <!-- Pendente com sinal: mostra quanto e para onde pagar para o complexo confirmar -->
+        <p class="instrucao-sinal" *ngIf="reserva.status === 'pendente' && reserva.valor_sinal > 0">
+          Pague o sinal de R$ {{ reserva.valor_sinal | number: '1.2-2' }}
+          <ng-container *ngIf="configuracao()?.chave_pix"> via Pix (chave: {{ configuracao()?.chave_pix }})</ng-container>
+          para confirmar.
+        </p>
       </ion-label>
-      <ion-badge slot="end" [color]="reserva.status === 'cancelada' ? 'medium' : 'success'">
-        {{ reserva.status }}
+      <ion-badge slot="end" [color]="corStatus(reserva.status)">
+        {{ textoStatus(reserva.status) }}
       </ion-badge>
       <ion-button *ngIf="reserva.status !== 'cancelada'" slot="end" color="danger" fill="clear" (click)="cancelarReserva(reserva)">
         Cancelar

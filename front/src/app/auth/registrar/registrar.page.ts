@@ -2,7 +2,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
 import { AuthService } from '../../core/services/auth.service';
 
@@ -21,11 +21,12 @@ export class RegistrarPage {
   private fb = inject(NonNullableFormBuilder);
   private authService = inject(AuthService);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
 
   formulario = this.fb.group({
     nome: ['', [Validators.required]],
     email: ['', [Validators.required, Validators.email]],
-    telefone: [''], // telefone e opcional
+    telefone: ['', [Validators.required]], // obrigatorio: e por ele que o admin combina o sinal
     senha: ['', [Validators.required, Validators.minLength(6)]], // exige um minimo de seguranca
   });
 
@@ -41,10 +42,12 @@ export class RegistrarPage {
 
     const { nome, email, telefone, senha } = this.formulario.getRawValue();
 
-    this.authService.registrar(nome, email, senha, telefone || undefined).subscribe({
+    this.authService.registrar(nome, email, senha, telefone).subscribe({
       next: () => {
         this.carregando.set(false);
-        this.router.navigateByUrl('/cliente'); // cadastro publico sempre gera um cliente
+        // Volta para onde a pessoa estava (ex: a quadra que ia reservar); senao, area do cliente
+        const retorno = this.route.snapshot.queryParamMap.get('returnUrl');
+        this.router.navigateByUrl(retorno?.startsWith('/') ? retorno : '/cliente'); // cadastro publico sempre gera um cliente
       },
       error: (erro) => {
         this.carregando.set(false);

@@ -7,8 +7,10 @@
 // 6. reserva recorrente gera ocorrencias futuras, mas cada ocorrencia pode ser
 //    cancelada isoladamente sem afetar a serie inteira
 // 7. cliente so pode cancelar a propria reserva; admin cancela qualquer uma
-// 8. reservar NAO exige login: quem nao esta logado informa nome/telefone/email/endereco
-//    na hora (fica guardado na propria reserva); quem esta logado so usa a conta
+// 8. reservar exige conta: toda reserva pertence a um usuario cadastrado
+// 9. reserva feita pelo cliente nasce "pendente" e so vira "confirmada" quando o admin confirma
+//    (ex: depois de receber o sinal). Pendente ja ocupa o horario, para ninguem reservar por cima.
+// 10. sinal = percentual_sinal do estabelecimento sobre o valor da reserva, gravado na criacao
 
 const AppError = require('../utils/AppError'); // erro com status HTTP para regras violadas
 
@@ -77,24 +79,17 @@ async function verificarConflitoHorario(db, quadraId, data, horaInicio, horaFim,
 }
 
 // Cria uma reserva avulsa, aplicando todas as regras de negocio acima.
-// Ou vem "usuarioId" (quem esta logado), ou vem os dados de contato do visitante sem login.
+// "confirmar" = true quando quem cria e o admin (ele mesmo ja esta aprovando a reserva).
 async function criarReserva(
   db,
-  {
-    quadraId,
-    usuarioId = null,
-    visitante = null, // { nome, telefone, email, endereco } - obrigatorio quando usuarioId e null
-    data,
-    horaInicio,
-    horaFim,
-    recorrenciaId = null,
-  }
+  { quadraId, usuarioId, data, horaInicio, horaFim, recorrenciaId = null, confirmar = false }
 ) {
-  if (!usuarioId && !visitante) {
-    throw new AppError('Informe os dados de contato para reservar sem login', 400); // regra 8
+  if (!usuarioId) {
+    throw new AppError('E preciso estar logado para reservar', 401); // regra 8
   }
-  if (visitante && (!visitante.nome || !visitante.telefone || !visitante.email || !visitante.endereco)) {
-    throw new AppError('Nome, telefone, email e endereco sao obrigatorios para reservar', 400); // regra 8
+  const usuario = await db('usuarios').where({ id: usuarioId }).first();
+  if (!usuario) {
+    throw new AppError('Usuario da reserva nao encontrado', 404);
   }
 
   validarIntervaloHorario(horaInicio, horaFim); // regra 3
@@ -109,23 +104,25 @@ async function criarReserva(
   const minutosTotais = (horaFimNum * 60 + minFim) - (horaIni * 60 + minIni); // duracao em minutos
   const valorCobrado = Number(((minutosTotais / 60) * quadra.valor_hora).toFixed(2)); // valor proporcional
 
+  // Sinal antecipado (regra 10): % configurado no estabelecimento da quadra
+  const estabelecimento = await db('estabelecimentos').where({ id: quadra.estabelecimento_id }).first();
+  const percentualSinal = Number(estabelecimento?.percentual_sinal ?? 0);
+  const valorSinal = Number(((valorCobrado * percentualSinal) / 100).toFixed(2));
+
   // Insere a reserva no banco e retorna o id gerado (.returning('id') funciona tanto no
   // Postgres, que exige explicitamente, quanto no SQLite)
   const [{ id }] = await db('reservas')
     .insert({
       quadra_id: quadraId,
-      usuario_id: usuarioId, // null quando foi um visitante sem login
+      usuario_id: usuarioId,
       recorrencia_id: recorrenciaId,
-      nome_visitante: visitante?.nome ?? null,
-      telefone_visitante: visitante?.telefone ?? null,
-      email_visitante: visitante?.email ?? null,
-      endereco_visitante: visitante?.endereco ?? null,
       data,
       hora_inicio: horaInicio,
       hora_fim: horaFim,
-      status: 'confirmada', // reserva criada ja entra confirmada (nao ha aprovacao manual)
+      status: confirmar ? 'confirmada' : 'pendente', // regra 9: cliente aguarda confirmacao do admin
       status_pagamento: 'pendente', // pagamento comeca pendente ate o admin marcar como pago
       valor_cobrado: valorCobrado,
+      valor_sinal: valorSinal,
     })
     .returning('id');
 
@@ -149,9 +146,23 @@ async function cancelarReserva(db, reservaId, usuarioLogado) {
   return db('reservas').where({ id: reservaId }).first(); // devolve a reserva atualizada
 }
 
+// Admin confirma uma reserva pendente (regra 9), normalmente depois de receber o sinal
+async function confirmarReserva(db, reservaId) {
+  const reserva = await db('reservas').where({ id: reservaId }).first();
+  if (!reserva) {
+    throw new AppError('Reserva nao encontrada', 404);
+  }
+  if (reserva.status !== 'pendente') {
+    throw new AppError(`So e possivel confirmar reserva pendente (esta ${reserva.status})`, 409);
+  }
+
+  await db('reservas').where({ id: reservaId }).update({ status: 'confirmada' });
+  return db('reservas').where({ id: reservaId }).first();
+}
+
 // Gera as ocorrencias (linhas em "reservas") a partir de um "molde" de recorrencia
 // Ocorrencias com conflito de horario/manutencao sao puladas e reportadas, nao travam a serie inteira
-async function gerarOcorrencias(db, recorrencia) {
+async function gerarOcorrencias(db, recorrencia, { confirmar = false } = {}) {
   const criadas = []; // reservas criadas com sucesso
   const puladas = []; // datas que nao puderam ser geradas, com o motivo
 
@@ -177,6 +188,7 @@ async function gerarOcorrencias(db, recorrencia) {
         horaInicio: recorrencia.hora_inicio,
         horaFim: recorrencia.hora_fim,
         recorrenciaId: recorrencia.id, // marca de qual recorrencia essa ocorrencia veio
+        confirmar, // criada pelo admin ja nasce confirmada
       });
       criadas.push(reserva); // registra sucesso
     } catch (erro) {
@@ -189,10 +201,14 @@ async function gerarOcorrencias(db, recorrencia) {
 }
 
 // Cancela a serie inteira: desativa a recorrencia e cancela as ocorrencias futuras ainda nao canceladas
-async function cancelarRecorrencia(db, recorrenciaId) {
+// Cliente so encerra a propria serie; admin encerra qualquer uma (mesma regra 7 da reserva avulsa)
+async function cancelarRecorrencia(db, recorrenciaId, usuarioLogado) {
   const recorrencia = await db('reservas_recorrentes').where({ id: recorrenciaId }).first(); // busca a recorrencia
   if (!recorrencia) {
     throw new AppError('Recorrencia nao encontrada', 404);
+  }
+  if (usuarioLogado.role !== 'admin' && recorrencia.usuario_id !== usuarioLogado.id) {
+    throw new AppError('Voce so pode encerrar seus proprios horarios fixos', 403);
   }
 
   await db('reservas_recorrentes').where({ id: recorrenciaId }).update({ ativa: false }); // encerra a serie
@@ -207,12 +223,30 @@ async function cancelarRecorrencia(db, recorrenciaId) {
   return db('reservas_recorrentes').where({ id: recorrenciaId }).first(); // devolve a recorrencia atualizada
 }
 
+// Admin confirma de uma vez todas as ocorrencias futuras pendentes de uma serie
+async function confirmarRecorrencia(db, recorrenciaId) {
+  const recorrencia = await db('reservas_recorrentes').where({ id: recorrenciaId }).first();
+  if (!recorrencia) {
+    throw new AppError('Recorrencia nao encontrada', 404);
+  }
+
+  const hoje = new Date().toISOString().slice(0, 10);
+  const confirmadas = await db('reservas')
+    .where({ recorrencia_id: recorrenciaId, status: 'pendente' })
+    .andWhere('data', '>=', hoje)
+    .update({ status: 'confirmada' });
+
+  return { recorrencia, confirmadas };
+}
+
 // Exporta todas as funcoes usadas pelos controllers
 module.exports = {
   criarReserva,
   cancelarReserva,
+  confirmarReserva,
   gerarOcorrencias,
   cancelarRecorrencia,
+  confirmarRecorrencia,
   verificarConflitoHorario,
   verificarManutencao,
 };

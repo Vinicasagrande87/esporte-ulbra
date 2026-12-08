@@ -1,6 +1,5 @@
-// Rotas de reservas avulsas (a agenda). Disponibilidade e criar reserva sao publicas (a vitrine
-// do site deixa reservar sem login, so pedindo dados de contato); listar/cancelar/pagamento
-// exigem login.
+// Rotas de reservas avulsas (a agenda). So a disponibilidade e publica (a vitrine do site mostra
+// livre/ocupado sem login); reservar exige conta, e a reserva do cliente aguarda o admin confirmar.
 const express = require('express'); // framework de rotas HTTP
 const reservaController = require('../controllers/reservaController'); // logica da agenda
 const auth = require('../middlewares/auth'); // exige token valido
@@ -9,13 +8,14 @@ const isAdmin = require('../middlewares/isAdmin'); // exige papel admin
 
 const router = express.Router(); // roteador isolado deste recurso
 
-// Publicas: visitante sem login ve os horarios livres/ocupados e ja consegue reservar
-router.get('/disponibilidade', reservaController.disponibilidade);
-router.post('/', authOpcional, reservaController.criar); // sem login: pede nome/telefone/email/endereco (regra 8)
+// Publica: qualquer um ve os horarios livres/ocupados. Com token, o dono/admin recebem mais detalhes.
+router.get('/disponibilidade', authOpcional, reservaController.disponibilidade);
 
-// A partir daqui, exige login (listar "minhas reservas", cancelar, marcar pagamento)
+// A partir daqui, exige login
+router.post('/', auth, reservaController.criar); // cliente: nasce pendente; admin: nasce confirmada
 router.get('/', auth, reservaController.listar); // admin ve todas, cliente ve so as proprias (logica no controller)
-router.patch('/:id/cancelar', auth, reservaController.cancelar); // dono da reserva ou admin cancela
+router.patch('/:id/confirmar', auth, isAdmin, reservaController.confirmar); // so admin confirma reserva pendente
+router.patch('/:id/cancelar', auth, reservaController.cancelar); // dono da reserva ou admin cancela (admin: recusar)
 router.patch('/:id/pagamento', auth, isAdmin, reservaController.atualizarPagamento); // so admin marca pagamento
 
 module.exports = router; // exporta o roteador

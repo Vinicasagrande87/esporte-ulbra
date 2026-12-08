@@ -69,8 +69,9 @@ expansão para múltiplas unidades no futuro sem redesenhar o banco.
 | Recurso | Admin | Cliente |
 |---|---|---|
 | Quadras | CRUD completo | somente leitura |
-| Agenda (reservas) | vê/gerencia todas, marca pagamento | vê e cria as próprias, cancela as próprias |
-| Reservas recorrentes | vê/cancela todas | cria/cancela as próprias |
+| Agenda (reservas) | vê/gerencia todas, confirma/recusa pendentes, marca pagamento | vê e cria as próprias (ficam pendentes), cancela as próprias |
+| Reservas recorrentes | vê/cancela/confirma todas | cria/cancela as próprias |
+| Configuração do sinal (% e chave Pix) | lê e altera | só lê |
 | Manutenções e custos | CRUD completo | sem acesso |
 | Relatórios | acesso completo | sem acesso |
 
@@ -87,9 +88,11 @@ para não ficar espalhada/duplicada entre controllers:
 6. **Reserva recorrente = "molde" + ocorrências.** Uma recorrência (`reservas_recorrentes`) gera automaticamente uma linha em `reservas` para cada semana, entre `data_inicio` e `data_fim` (ou um horizonte de 90 dias, se não houver `data_fim`). Cada ocorrência pode ser cancelada isoladamente sem afetar a série; cancelar a série inteira só afeta ocorrências **futuras** (o passado não é alterado). Datas que conflitam com outra reserva ou manutenção são puladas e reportadas ao criar a recorrência, em vez de travar a série inteira.
 7. **Permissão de cancelamento**: cliente só cancela a própria reserva; admin cancela qualquer uma.
 8. **Criar manutenção não cancela reservas existentes automaticamente** — o admin recebe a lista de reservas afetadas na resposta e decide manualmente o que fazer (remarcar, avisar o cliente, etc.), para não cancelar algo sem o admin saber.
-9. **Pagamento é manual** (sem gateway por enquanto): cada reserva tem `status_pagamento` (`pendente`/`pago`), alterado só pelo admin.
+9. **Reserva do cliente aguarda confirmação do admin.** Ela nasce `pendente` e já ocupa o horário (ninguém reserva por cima); o admin confirma (`confirmada`) ou recusa (`cancelada`, libera o horário). Reserva criada pelo próprio admin já nasce confirmada. Horário fixo pode ser confirmado de uma vez (todas as ocorrências futuras pendentes). Relatórios contam só reservas confirmadas.
+   **Pagamento é manual** (sem gateway por enquanto): cada reserva tem `status_pagamento` (`pendente`/`pago`), alterado só pelo admin.
 10. **Valor cobrado é fixo por quadra** (`valor_hora`) e calculado no momento da criação da reserva, proporcional à duração — assim o valor histórico de uma reserva não muda se o preço da quadra for reajustado depois.
-11. **Reservar não exige login.** Quem está logado (cliente ou admin) reserva com a própria conta; quem não está logado informa nome completo, telefone, email e endereço na hora (guardados direto em `reservas.nome_visitante`/`telefone_visitante`/`email_visitante`/`endereco_visitante`, com `usuario_id` nulo). Reserva de visitante só pode ser cancelada pelo admin (não há sessão para provar que é o dono).
+11. **Reservar exige cadastro** (com telefone obrigatório, para o admin combinar o sinal). Sem login, a vitrine mostra só livre/ocupado e o botão "Reservar" leva ao login/cadastro, voltando para a mesma quadra depois. As colunas `*_visitante` em `reservas` ficam só para o histórico de quando dava para reservar sem conta.
+12. **Sinal antecipado.** `estabelecimentos.percentual_sinal` (0 a 100, padrão 0 = sem sinal) define o % cobrado; o valor é gravado em `reservas.valor_sinal` na criação (mudar o % não altera reservas antigas). A chave Pix (`estabelecimentos.chave_pix`) aparece para o cliente junto com o valor. O admin configura os dois na aba Perfil.
 
 ### Testes automatizados
 
@@ -115,15 +118,20 @@ POST   /quadras                        [admin]
 PUT    /quadras/:id                    [admin]
 DELETE /quadras/:id                    [admin]   (soft-delete: so desativa)
 
-GET    /reservas                       [logado]  admin ve todas, cliente ve as suas
-GET    /reservas/disponibilidade       [público]  ?quadra_id=&data= (vitrine: mostra livre/ocupado, sem reservar)
-POST   /reservas                       [público]  logado usa a conta; visitante informa nome/telefone/email/endereco
-PATCH  /reservas/:id/cancelar          [logado]  dono ou admin
+GET    /reservas                       [logado]  admin ve todas, cliente ve as suas (?status=pendente)
+GET    /reservas/disponibilidade       [público]  ?quadra_id=&data= (sem dados pessoais de quem reservou)
+POST   /reservas                       [logado]  cliente: nasce pendente; admin: nasce confirmada
+PATCH  /reservas/:id/confirmar         [admin]
+PATCH  /reservas/:id/cancelar          [logado]  dono ou admin (admin recusando uma pendente)
 PATCH  /reservas/:id/pagamento         [admin]
 
 GET    /recorrencias                   [logado]
 POST   /recorrencias                   [logado]
-PATCH  /recorrencias/:id/cancelar      [logado]
+PATCH  /recorrencias/:id/cancelar      [logado]  dono ou admin
+PATCH  /recorrencias/:id/confirmar     [admin]   confirma as ocorrencias futuras pendentes
+
+GET    /configuracao                   [logado]  percentual_sinal, chave_pix
+PUT    /configuracao                   [admin]
 
 GET    /manutencoes                    [admin]
 POST   /manutencoes                    [admin]

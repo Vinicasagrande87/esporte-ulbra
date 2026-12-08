@@ -25,6 +25,7 @@ describe('POST /api/auth/registrar', () => {
       nome: 'Joao da Silva',
       email: 'joao@teste.com',
       senha: 'minhasenha',
+      telefone: '51999990000',
     });
 
     expect(resposta.status).toBe(201); // 201 = criado com sucesso
@@ -37,15 +38,27 @@ describe('POST /api/auth/registrar', () => {
       nome: 'Joao da Silva',
       email: 'duplicado@teste.com',
       senha: 'minhasenha',
+      telefone: '51999990000',
     });
 
     const segundaTentativa = await request(app).post('/api/auth/registrar').send({
       nome: 'Outro Joao',
       email: 'duplicado@teste.com', // mesmo email do cadastro anterior
       senha: 'outrasenha',
+      telefone: '51999990000',
     });
 
     expect(segundaTentativa.status).toBe(409); // 409 = conflito, email ja usado
+  });
+
+  it('exige telefone no cadastro (e por ele que o admin combina o sinal)', async () => {
+    const resposta = await request(app).post('/api/auth/registrar').send({
+      nome: 'Sem Telefone',
+      email: 'semtelefone@teste.com',
+      senha: 'minhasenha',
+    });
+
+    expect(resposta.status).toBe(400);
   });
 });
 
@@ -55,6 +68,7 @@ describe('POST /api/auth/login', () => {
       nome: 'Maria',
       email: 'maria@teste.com',
       senha: 'senhacerta',
+      telefone: '51999990000',
     });
 
     const resposta = await request(app).post('/api/auth/login').send({
@@ -71,6 +85,7 @@ describe('POST /api/auth/login', () => {
       nome: 'Maria',
       email: 'maria2@teste.com',
       senha: 'senhacerta',
+      telefone: '51999990000',
     });
 
     const resposta = await request(app).post('/api/auth/login').send({

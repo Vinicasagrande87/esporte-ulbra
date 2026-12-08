@@ -5,5 +5,36 @@
 </ion-header>
 
 <ion-content class="ion-padding">
-  <app-calendario-disponibilidade [quadras]="quadras()" [modoAdmin]="true"></app-calendario-disponibilidade>
+  <!-- Fila de reservas de clientes aguardando confirmacao (ex: conferir se o sinal caiu) -->
+  <h2>Aguardando confirmacao ({{ pendentes().length }})</h2>
+  <p style="color: var(--ion-color-danger)" *ngIf="erro()">{{ erro() }}</p>
+
+  <ion-list *ngIf="pendentes().length > 0; else semPendentes">
+    <ion-item *ngFor="let reserva of pendentes()">
+      <ion-label class="ion-text-wrap">
+        {{ reserva.data }} · {{ reserva.hora_inicio }} - {{ reserva.hora_fim }} · {{ reserva.nome_quadra }}
+        <p>{{ reserva.nome_usuario }} · {{ reserva.telefone_usuario }}</p>
+        <p>
+          Valor: R$ {{ reserva.valor_cobrado | number: '1.2-2' }}
+          <ng-container *ngIf="reserva.valor_sinal > 0"> · Sinal: R$ {{ reserva.valor_sinal | number: '1.2-2' }}</ng-container>
+          <ng-container *ngIf="reserva.recorrencia_id"> · Horario fixo</ng-container>
+        </p>
+      </ion-label>
+      <ion-button slot="end" color="success" (click)="confirmar(reserva)">Confirmar</ion-button>
+      <ion-button *ngIf="reserva.recorrencia_id" slot="end" color="success" fill="outline" (click)="confirmarSerie(reserva)">
+        Confirmar serie
+      </ion-button>
+      <ion-button slot="end" color="danger" fill="outline" (click)="recusar(reserva)">Recusar</ion-button>
+    </ion-item>
+  </ion-list>
+  <ng-template #semPendentes>
+    <p>Nenhuma reserva aguardando confirmacao.</p>
+  </ng-template>
+
+  <h2 class="ion-margin-top">Agenda</h2>
+  <app-calendario-disponibilidade
+    [quadras]="quadras()"
+    [modoAdmin]="true"
+    (alterou)="carregarPendentes()"
+  ></app-calendario-disponibilidade>
 </ion-content>

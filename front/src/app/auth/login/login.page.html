@@ -24,7 +24,7 @@
     </form>
 
     <p class="link-cadastro">
-      Ainda nao tem conta? <a routerLink="/registrar">Cadastre-se</a>
+      Ainda nao tem conta? <a routerLink="/registrar" [queryParams]="returnUrl ? { returnUrl } : {}">Cadastre-se</a>
     </p>
   </div>
 </ion-content>

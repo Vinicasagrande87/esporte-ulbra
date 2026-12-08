@@ -2,7 +2,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common'; // fornece diretivas basicas como *ngIf usadas no template
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms'; // formulario reativo
-import { Router, RouterLink } from '@angular/router'; // navegacao apos o login e link para o cadastro
+import { ActivatedRoute, Router, RouterLink } from '@angular/router'; // navegacao apos o login e link para o cadastro
 import { IonicModule } from '@ionic/angular'; // componentes visuais ion-*
 import { AuthService } from '../../core/services/auth.service';
 
@@ -25,6 +25,10 @@ export class LoginPage {
   private fb = inject(NonNullableFormBuilder); // fabrica de formularios cujos controles nunca sao null
   private authService = inject(AuthService);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
+
+  // Para onde voltar depois do login (ex: a quadra que o visitante tentou reservar)
+  returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
 
   // Formulario reativo com validacao basica de preenchimento obrigatorio
   formulario = this.fb.group({
@@ -48,7 +52,9 @@ export class LoginPage {
       next: (resposta) => {
         this.carregando.set(false);
         // Redireciona para a area correta conforme o papel do usuario autenticado
-        const destino = resposta.usuario.role === 'admin' ? '/admin' : '/cliente';
+        // (cliente volta para a pagina de onde veio, se veio de uma)
+        const voltar = this.returnUrl?.startsWith('/') ? this.returnUrl : null;
+        const destino = resposta.usuario.role === 'admin' ? '/admin' : voltar ?? '/cliente';
         this.router.navigateByUrl(destino);
       },
       error: () => {

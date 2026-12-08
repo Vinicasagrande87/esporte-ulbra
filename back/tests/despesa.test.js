@@ -31,11 +31,12 @@ describe('POST /api/despesas', () => {
 
     const resposta = await request(app)
       .post('/api/despesas')
+      // categoria "outro" nao exige comprovante (agua/luz exigem, ver describe proprio mais abaixo)
       .set('Authorization', `Bearer ${token}`)
-      .send({ categoria: 'luz', descricao: 'Conta de luz de agosto', valor: 450.5, data: '2026-08-10' });
+      .send({ categoria: 'outro', descricao: 'Material de limpeza', valor: 450.5, data: '2026-08-10' });
 
     expect(resposta.status).toBe(201);
-    expect(resposta.body.categoria).toBe('luz');
+    expect(resposta.body.categoria).toBe('outro');
   });
 
   it('cliente comum nao pode lancar despesa', async () => {
@@ -99,13 +100,13 @@ describe('GET /api/relatorios/resumo-financeiro', () => {
     const cliente = await criarUsuario({ role: 'cliente' });
     const quadra = await criarQuadra({ valor_hora: 100 });
     const tokenAdmin = gerarTokenTeste(admin);
-    const tokenCliente = gerarTokenTeste(cliente);
 
-    // Uma reserva de 1h = R$100 de faturamento
+    // Uma reserva confirmada de 1h = R$100 de faturamento (so reserva confirmada conta no relatorio;
+    // criada pelo admin em nome do cliente ela ja nasce confirmada)
     await request(app)
       .post('/api/reservas')
-      .set('Authorization', `Bearer ${tokenCliente}`)
-      .send({ quadra_id: quadra.id, data: '2099-06-10', hora_inicio: '10:00', hora_fim: '11:00' });
+      .set('Authorization', `Bearer ${tokenAdmin}`)
+      .send({ quadra_id: quadra.id, usuario_id: cliente.id, data: '2099-06-10', hora_inicio: '10:00', hora_fim: '11:00' });
 
     // Uma manutencao de R$30
     await db('manutencoes').insert({
@@ -116,11 +117,11 @@ describe('GET /api/relatorios/resumo-financeiro', () => {
       valor_gasto: 30,
     });
 
-    // Uma despesa operacional de R$20
+    // Uma despesa operacional de R$20 (categoria "outro" nao exige comprovante)
     await request(app)
       .post('/api/despesas')
       .set('Authorization', `Bearer ${tokenAdmin}`)
-      .send({ categoria: 'agua', valor: 20, data: '2099-06-01' });
+      .send({ categoria: 'outro', valor: 20, data: '2099-06-01' });
 
     const resposta = await request(app)
       .get('/api/relatorios/resumo-financeiro')

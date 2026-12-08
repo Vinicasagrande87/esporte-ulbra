@@ -1,10 +1,16 @@
 // Controller de despesas operacionais (agua, luz, funcionarios, outros): acesso restrito ao admin
 const db = require('../db'); // conexao com o banco
 const AppError = require('../utils/AppError'); // erro de regra de negocio
+const funcionarioService = require('../services/funcionarioService'); // gera a despesa do mes de cada funcionario ativo
+
+// Categorias que exigem comprovante (conta de agua/luz) pra provar o valor lancado
+const CATEGORIAS_COM_COMPROVANTE_OBRIGATORIO = ['agua', 'luz'];
 
 // GET /despesas - lista despesas, com filtros opcionais de periodo e categoria
 async function listar(req, res, next) {
   try {
+    await funcionarioService.gerarDespesasDoMes(); // garante que a despesa do mes de cada funcionario ativo ja existe
+
     const { data_inicio, data_fim, categoria } = req.query; // filtros opcionais
 
     let consulta = db('despesas');
@@ -35,6 +41,9 @@ async function criar(req, res, next) {
     }
     if (!['agua', 'luz', 'funcionarios', 'outro'].includes(categoria)) {
       throw new AppError('categoria deve ser "agua", "luz", "funcionarios" ou "outro"', 400);
+    }
+    if (CATEGORIAS_COM_COMPROVANTE_OBRIGATORIO.includes(categoria) && !req.file) {
+      throw new AppError('Anexe o comprovante (PDF ou foto da conta) para despesas de agua/luz', 400);
     }
 
     // Se veio um arquivo (multer preenche req.file), monta a URL publica para servir depois
@@ -69,9 +78,14 @@ async function atualizar(req, res, next) {
     const { categoria, descricao, valor, data } = req.body; // campos editaveis
     // Se mandou um arquivo novo, troca o comprovante; senao mantem o que ja estava salvo
     const comprovanteUrl = req.file ? `/uploads/despesas/${req.file.filename}` : despesa.comprovante_url;
+    const categoriaFinal = categoria ?? despesa.categoria;
+
+    if (CATEGORIAS_COM_COMPROVANTE_OBRIGATORIO.includes(categoriaFinal) && !comprovanteUrl) {
+      throw new AppError('Anexe o comprovante (PDF ou foto da conta) para despesas de agua/luz', 400);
+    }
 
     await db('despesas').where({ id: req.params.id }).update({
-      categoria: categoria ?? despesa.categoria,
+      categoria: categoriaFinal,
       descricao: descricao ?? despesa.descricao,
       valor: valor ?? despesa.valor,
       data: data ?? despesa.data,

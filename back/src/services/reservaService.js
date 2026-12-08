@@ -6,7 +6,7 @@
 // 5. nao pode haver sobreposicao de horario na mesma quadra (conflito de agenda)
 // 6. reserva recorrente gera ocorrencias futuras, mas cada ocorrencia pode ser
 //    cancelada isoladamente sem afetar a serie inteira
-// 7. cliente so pode cancelar a propria reserva; admin cancela qualquer uma
+// 7. cliente so pode cancelar a propria reserva (avulsa ou recorrente); admin cancela qualquer uma
 // 8. reservar exige conta: toda reserva pertence a um usuario cadastrado
 // 9. reserva feita pelo cliente nasce "pendente" e so vira "confirmada" quando o admin confirma
 //    (ex: depois de receber o sinal). Pendente ja ocupa o horario, para ninguem reservar por cima.
@@ -201,14 +201,16 @@ async function gerarOcorrencias(db, recorrencia, { confirmar = false } = {}) {
 }
 
 // Cancela a serie inteira: desativa a recorrencia e cancela as ocorrencias futuras ainda nao canceladas
-// Cliente so encerra a propria serie; admin encerra qualquer uma (mesma regra 7 da reserva avulsa)
 async function cancelarRecorrencia(db, recorrenciaId, usuarioLogado) {
   const recorrencia = await db('reservas_recorrentes').where({ id: recorrenciaId }).first(); // busca a recorrencia
   if (!recorrencia) {
     throw new AppError('Recorrencia nao encontrada', 404);
   }
-  if (usuarioLogado.role !== 'admin' && recorrencia.usuario_id !== usuarioLogado.id) {
-    throw new AppError('Voce so pode encerrar seus proprios horarios fixos', 403);
+
+  // Cliente comum so pode cancelar recorrencia que seja dele; admin cancela qualquer uma (mesma regra 7 da reserva avulsa)
+  const ehDono = recorrencia.usuario_id === usuarioLogado.id;
+  if (usuarioLogado.role !== 'admin' && !ehDono) {
+    throw new AppError('Voce so pode cancelar suas proprias recorrencias', 403);
   }
 
   await db('reservas_recorrentes').where({ id: recorrenciaId }).update({ ativa: false }); // encerra a serie

@@ -1,0 +1,5 @@
+# Arquivos que NAO devem ser enviados no deploy da Vercel: a Vercel instala e compila sozinha
+node_modules/
+dist/
+.angular/
+.vscode/

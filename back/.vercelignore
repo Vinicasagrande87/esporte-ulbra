@@ -1,0 +1,7 @@
+# Arquivos que NAO devem ser enviados no deploy da Vercel (o CLI so ignora node_modules por padrao)
+.env
+data/
+uploads/
+uploads-test/
+coverage/
+node_modules/

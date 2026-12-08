@@ -12,12 +12,14 @@
   color: inherit;
   border-radius: 16px;
   overflow: hidden;
-  border: 1px solid var(--ion-color-light-shade, #e0e0e0);
+  border: 1px solid rgba(226, 182, 122, 0.35); // contorno dourado fino, como os cartoes da home
+  background: rgba(5, 56, 48, 0.55);
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 
   &:hover {
     transform: translateY(-4px);
-    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12);
+    border-color: #e2b67a;
+    box-shadow: 0 10px 24px rgba(5, 56, 48, 0.45);
   }
 }
 
@@ -43,6 +45,6 @@
   .valor {
     margin: 0;
     font-weight: 700;
-    color: var(--ion-color-success);
+    color: var(--ion-color-primary); // preco em dourado, como na home
   }
 }

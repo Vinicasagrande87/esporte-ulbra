@@ -1,7 +1,9 @@
 // Tela inicial (landing page) do site: primeira coisa que qualquer visitante ve, antes do login.
-// Nao exige autenticacao - so apresenta os esportes; clicar em um deles leva direto pra quadra
-// correspondente, onde o visitante ve a agenda (reservar de fato so pede login la, nao aqui).
-import { Component, OnInit } from '@angular/core';
+// Nao exige autenticacao - apresenta os esportes com o preco por hora; clicar em um deles leva
+// direto pra quadra correspondente, onde o visitante ve a agenda (reservar pede login la, nao aqui).
+// Visual: so verde-petroleo + dourado da identidade Ulbra; quem diferencia os esportes sao as fotos.
+// As fontes (Space Grotesk e Inter) sao carregadas no index.html.
+import { Component, OnInit, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
 import { FotoEsporteComponent } from '../shared/foto-esporte/foto-esporte.component';
@@ -9,17 +11,28 @@ import { LogoUlbraComponent } from '../shared/logo-ulbra/logo-ulbra.component';
 import { visualEsporte } from '../shared/esporte-visual';
 import { QuadraService } from '../core/services/quadra.service';
 
-// Um esporte exibido no header dividido da home: nome de exibicao + tipo (usado pelo FotoEsporteComponent)
+// Um esporte exibido no trilho "Escolha o esporte": nome de exibicao + tipo (usado pelo FotoEsporteComponent)
 interface EsporteHome {
   nome: string;
   tipo: string;
 }
 
-// Um item da secao "Nossa Estrutura" (comodidades do complexo)
+// Um item do bloco de estrutura (comodidades do complexo): so icone + titulo curto
 interface ItemEstrutura {
-  icone: string; // nome do ionicon
+  icone: string; // nome do ionicon (registrado em core/icons.ts)
+  titulo: string;
+}
+
+// Um passo da secao "Como funciona"
+interface PassoHome {
   titulo: string;
   descricao: string;
+}
+
+// O que guardamos da primeira quadra ativa de cada esporte: para onde linkar e quanto custa
+interface QuadraDoEsporte {
+  id: number;
+  valorHora: number;
 }
 
 @Component({
@@ -30,7 +43,9 @@ interface ItemEstrutura {
   styleUrl: './home.page.scss',
 })
 export class HomePage implements OnInit {
-  // Esportes do complexo, na ordem em que aparecem nas faixas do header (3 colunas x 2 linhas)
+  private quadraService = inject(QuadraService);
+
+  // Esportes do complexo, na ordem em que aparecem no trilho
   esportes: EsporteHome[] = [
     { nome: 'Vôlei', tipo: 'volei' },
     { nome: 'Futsal', tipo: 'futsal' },
@@ -40,54 +55,56 @@ export class HomePage implements OnInit {
     { nome: 'Beach Tênis', tipo: 'beach_tenis' },
   ];
 
-  // Comodidades do complexo, exibidas na secao "Nossa Estrutura"
-  estrutura: ItemEstrutura[] = [
-    {
-      icone: 'shirt-outline',
-      titulo: 'Vestiários',
-      descricao: 'Vestiários completos para trocar de roupa com conforto antes e depois do jogo.',
-    },
-    {
-      icone: 'water-outline',
-      titulo: 'Banheiros',
-      descricao: 'Banheiros limpos e de fácil acesso em toda a área do complexo.',
-    },
-    {
-      icone: 'car-outline',
-      titulo: 'Estacionamento',
-      descricao: 'Estacionamento amplo para você deixar o carro com tranquilidade.',
-    },
+  // Passo a passo da reserva: deixa claro que ver a agenda nao exige conta, so reservar
+  passos: PassoHome[] = [
+    { titulo: 'Escolha a quadra', descricao: 'Vôlei, futsal, tênis e mais.' },
+    { titulo: 'Veja a agenda', descricao: 'Horários livres sem precisar de login.' },
+    { titulo: 'Reserve', descricao: 'Entre na sua conta e confirme o horário.' },
   ];
 
-  // Mapa tipo_esporte -> id da primeira quadra ativa daquele tipo, para o link de cada faixa
-  private quadraIdPorTipo = new Map<string, number>();
+  // Comodidades do complexo (reforcam o que nao aparece nas fotos das quadras)
+  estrutura: ItemEstrutura[] = [
+    { icone: 'shirt-outline', titulo: 'Vestiários' },
+    { icone: 'water-outline', titulo: 'Banheiros' },
+    { icone: 'car-outline', titulo: 'Estacionamento' },
+  ];
 
-  constructor(private quadraService: QuadraService) {}
+  // Mapa tipo_esporte (normalizado) -> primeira quadra ativa daquele tipo (id + valor_hora)
+  private quadraPorTipo = new Map<string, QuadraDoEsporte>();
 
   ngOnInit(): void {
     this.quadraService.listar().subscribe((quadras) => {
       for (const quadra of quadras) {
         if (!quadra.ativa) {
-          continue; // quadra inativa nao pode ser reservada, nao faz sentido linkar pra ela
+          continue; // quadra inativa nao pode ser reservada: nem linka nem mostra preco dela
         }
         const chave = visualEsporte(quadra.tipo_esporte).icone; // normaliza (ex: "Tênis" e "tenis" == mesma chave)
-        if (!this.quadraIdPorTipo.has(chave)) {
-          this.quadraIdPorTipo.set(chave, quadra.id); // guarda so a primeira quadra encontrada daquele tipo
+        if (!this.quadraPorTipo.has(chave)) {
+          // guarda so a primeira quadra encontrada daquele tipo (o preco exibido e o dela)
+          this.quadraPorTipo.set(chave, { id: quadra.id, valorHora: Number(quadra.valor_hora) });
         }
       }
     });
   }
 
-  // Cor de fundo de cada faixa do header (aparece por baixo/atras enquanto a foto carrega)
-  corDoEsporte(tipo: string): string {
-    return visualEsporte(tipo).cor;
-  }
-
-  // Rota da faixa: se ja existe uma quadra ativa daquele esporte, vai direto pro detalhe dela;
+  // Rota do cartao: se ja existe uma quadra ativa daquele esporte, vai direto pro detalhe dela;
   // senao (esporte ainda sem quadra cadastrada), cai na vitrine geral de quadras
   linkDoEsporte(tipo: string): string[] {
-    const chave = visualEsporte(tipo).icone;
-    const quadraId = this.quadraIdPorTipo.get(chave);
-    return quadraId ? ['/quadras', String(quadraId)] : ['/quadras'];
+    const quadra = this.quadraPorTipo.get(visualEsporte(tipo).icone);
+    return quadra ? ['/quadras', String(quadra.id)] : ['/quadras'];
+  }
+
+  // Preco do cartao no formato "R$ 80/h" (ou "R$ 82,50/h"); null esconde o preco quando o
+  // esporte nao tem quadra ativa (ou a API ainda nao respondeu)
+  precoDoEsporte(tipo: string): string | null {
+    const quadra = this.quadraPorTipo.get(visualEsporte(tipo).icone);
+    if (!quadra || Number.isNaN(quadra.valorHora)) {
+      return null;
+    }
+    const valor = quadra.valorHora.toLocaleString('pt-BR', {
+      minimumFractionDigits: Number.isInteger(quadra.valorHora) ? 0 : 2,
+      maximumFractionDigits: 2,
+    });
+    return `R$ ${valor}/h`;
   }
 }

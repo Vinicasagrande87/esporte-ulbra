@@ -1,10 +1,110 @@
 /**
- * Ionic Dark Theme
+ * Tema Ulbra (app inteiro)
  * -----------------------------------------------------
- * For more info, please see:
- * https://ionicframework.com/docs/theming/dark-mode
+ * Mesmo visual da home: fundo verde-petroleo com degrade e detalhes dourados.
+ * Parte da paleta escura do Ionic (sempre ativa, nao depende mais do modo escuro do sistema),
+ * porque as cores de status dela (danger/warning/success) ja funcionam bem em fundo escuro,
+ * e por cima trocamos fundo, texto, bordas e cor principal pelas cores da identidade.
+ * Os seletores repetem os da paleta (:root.ios / :root.md) para ter a mesma especificidade
+ * e, vindo depois, sobrescrever.
  */
+@import "@ionic/angular/css/palettes/dark.always.css";
 
-/* @import "@ionic/angular/css/palettes/dark.always.css"; */
-/* @import "@ionic/angular/css/palettes/dark.class.css"; */
-@import "@ionic/angular/css/palettes/dark.system.css";
+:root,
+:root.ios,
+:root.md {
+  /* Dourado como cor principal: botoes, links, dia selecionado no calendario, aba ativa */
+  --ion-color-primary: #e2b67a;
+  --ion-color-primary-rgb: 226, 182, 122;
+  --ion-color-primary-contrast: #063b33;
+  --ion-color-primary-contrast-rgb: 6, 59, 51;
+  --ion-color-primary-shade: #c7a06b;
+  --ion-color-primary-tint: #e5bd87;
+
+  /* "light" e usado como fundo de placeholder de foto: verde mais claro em vez de cinza */
+  --ion-color-light: #0f6b5d;
+  --ion-color-light-rgb: 15, 107, 93;
+  --ion-color-light-contrast: #ffffff;
+  --ion-color-light-contrast-rgb: 255, 255, 255;
+  --ion-color-light-shade: #0d5e52;
+  --ion-color-light-tint: #277a6d;
+
+  /* "medium" (textos secundarios, badges neutros): verde acinzentado claro, legivel no fundo */
+  --ion-color-medium: #9fc4bb;
+  --ion-color-medium-rgb: 159, 196, 187;
+  --ion-color-medium-contrast: #063b33;
+  --ion-color-medium-contrast-rgb: 6, 59, 51;
+  --ion-color-medium-shade: #8cada5;
+  --ion-color-medium-tint: #a9cac2;
+
+  /* Fundo e texto */
+  --ion-background-color: #0a5a4e;
+  --ion-background-color-rgb: 10, 90, 78;
+  --ion-text-color: #ffffff;
+  --ion-text-color-rgb: 255, 255, 255;
+
+  /* Tons intermediarios entre o verde e o branco (o Ionic usa em calendario, inputs, divisores):
+     calculados a partir do verde para nenhum componente ficar cinza/preto */
+  --ion-background-color-step-50: #166257;
+  --ion-background-color-step-100: #236b60;
+  --ion-background-color-step-150: #2f7369;
+  --ion-background-color-step-200: #3b7b71;
+  --ion-background-color-step-250: #47837a;
+  --ion-background-color-step-300: #548c83;
+  --ion-background-color-step-350: #60948c;
+  --ion-background-color-step-400: #6c9c95;
+  --ion-background-color-step-450: #78a49e;
+  --ion-background-color-step-500: #85ada7;
+  --ion-background-color-step-550: #91b5af;
+  --ion-background-color-step-600: #9dbdb8;
+  --ion-background-color-step-650: #a9c5c1;
+  --ion-background-color-step-700: #b6ceca;
+  --ion-background-color-step-750: #c2d6d3;
+  --ion-background-color-step-800: #cededc;
+  --ion-background-color-step-850: #dae6e4;
+  --ion-background-color-step-900: #e7efed;
+  --ion-background-color-step-950: #f3f7f6;
+  --ion-text-color-step-50: #f3f7f6;
+  --ion-text-color-step-100: #e7efed;
+  --ion-text-color-step-150: #dae6e4;
+  --ion-text-color-step-200: #cededc;
+  --ion-text-color-step-250: #c2d6d3;
+  --ion-text-color-step-300: #b6ceca;
+  --ion-text-color-step-350: #a9c5c1;
+  --ion-text-color-step-400: #9dbdb8;
+  --ion-text-color-step-450: #91b5af;
+  --ion-text-color-step-500: #85ada7;
+  --ion-text-color-step-550: #78a49e;
+  --ion-text-color-step-600: #6c9c95;
+  --ion-text-color-step-650: #60948c;
+  --ion-text-color-step-700: #548c83;
+  --ion-text-color-step-750: #47837a;
+  --ion-text-color-step-800: #3b7b71;
+  --ion-text-color-step-850: #2f7369;
+  --ion-text-color-step-900: #236b60;
+  --ion-text-color-step-950: #166257;
+  /* Barras: verde mais escuro, para separar do conteudo */
+  --ion-toolbar-background: #053830;
+  --ion-toolbar-color: #ffffff;
+  --ion-tab-bar-background: #053830;
+  --ion-tab-bar-color: #cfe3de;
+  --ion-tab-bar-color-selected: #e2b67a;
+  --ion-tab-bar-border-color: rgba(226, 182, 122, 0.35);
+
+  /* Itens de lista transparentes sobre o degrade, com divisoria dourada fina */
+  --ion-item-background: transparent;
+  --ion-border-color: rgba(226, 182, 122, 0.25);
+  --ion-card-background: rgba(5, 56, 48, 0.55);
+
+  /* Alertas, popovers e modais */
+  --ion-overlay-background-color: #0a4f45;
+
+  /* Fontes da identidade (carregadas no index.html) */
+  --ion-font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+:root.ios ion-modal {
+  --ion-background-color: #0a5a4e;
+  --ion-toolbar-background: #053830;
+  --ion-toolbar-border-color: rgba(226, 182, 122, 0.25);
+}

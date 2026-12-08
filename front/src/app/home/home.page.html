@@ -1,38 +1,97 @@
 <ion-content [fullscreen]="true" class="home-content">
-  <!-- Faixa de titulo, separada da faixa de imagens para o texto nunca sobrepor os esportes -->
-  <div class="titulo-topo">
-    <app-logo-ulbra class="logo-canto"></app-logo-ulbra>
-    <h1>Complexo Esportivo</h1>
-    <p>Reserve sua quadra em poucos cliques</p>
-  </div>
+  <!-- 1. HERO: foto de futsal no fundo, fundindo no verde da pagina, com a chamada principal -->
+  <header class="hero">
+    <img class="hero-foto" src="/assets/futsal.png" alt="" aria-hidden="true" />
+    <div class="hero-degrade" aria-hidden="true"></div>
 
-  <!-- Header dividido 3x2, uma faixa por esporte. Clicar leva direto pra quadra daquele esporte,
-       onde o usuario ve a agenda e so pede login na hora de reservar de verdade. -->
-  <div class="header-esportes">
-    @for (esporte of esportes; track esporte.nome) {
-      <a class="secao-esporte" [routerLink]="linkDoEsporte(esporte.tipo)" [style.background]="corDoEsporte(esporte.tipo)">
-        <app-foto-esporte class="foto-fundo" [tipo]="esporte.tipo"></app-foto-esporte>
-        <span class="nome-esporte">{{ esporte.nome }}</span>
-      </a>
-    }
-  </div>
-
-  <!-- Estrutura do complexo: reforca comodidades que nao aparecem nas fotos das quadras -->
-  <div class="estrutura">
-    <h2>Nossa Estrutura</h2>
-    <div class="grade-estrutura">
-      @for (item of estrutura; track item.titulo) {
-        <div class="item-estrutura">
-          <ion-icon [name]="item.icone" aria-hidden="true"></ion-icon>
-          <h3>{{ item.titulo }}</h3>
-          <p>{{ item.descricao }}</p>
+    <div class="hero-conteudo">
+      <!-- Topo: marca a esquerda, acesso a conta a direita -->
+      <div class="hero-topo">
+        <div class="marca">
+          <app-logo-ulbra class="marca-logo"></app-logo-ulbra>
+          <span class="marca-nome">ulbra</span>
         </div>
-      }
-    </div>
-  </div>
+        <a class="botao-entrar" routerLink="/login">Entrar</a>
+      </div>
 
-  <!-- Acesso do admin: discreto, so texto pequeno no rodape, sem chamar atencao de quem so quer ver as quadras -->
-  <footer class="rodape">
-    <a routerLink="/login">Acesso administrador</a>
-  </footer>
+      <!-- Chamada: alinhada a esquerda, na parte de baixo do hero, onde a foto ja virou verde -->
+      <div class="hero-chamada">
+        <span class="rotulo">Complexo esportivo</span>
+        <h1>Sua quadra.<br />Seu horário.</h1>
+        <a class="botao-reservar" routerLink="/quadras">Reservar agora <span aria-hidden="true">→</span></a>
+      </div>
+    </div>
+  </header>
+
+  <main class="pagina">
+    <!-- Formas organicas decorativas: ficam nas bordas, por tras do conteudo (z-index menor) -->
+    <svg class="blob blob-direita" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+      <path
+        d="M47.1,-58.4C60.1,-46.2,69.2,-30.5,72.4,-13.4C75.6,3.7,72.9,22.3,63.4,36.4C53.9,50.5,37.7,60.2,20.1,66.4C2.5,72.6,-16.5,75.3,-33.2,69.1C-49.9,62.9,-64.3,47.8,-71.1,30.3C-77.9,12.8,-77.1,-7.1,-69.6,-23.6C-62.1,-40.1,-47.9,-53.2,-32.6,-64.9C-17.3,-76.6,-0.9,-86.9,14.1,-84.2C29.1,-81.5,34.1,-70.6,47.1,-58.4Z"
+        transform="translate(100 100)"
+      />
+    </svg>
+    <svg class="blob blob-esquerda" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+      <path
+        d="M39.5,-49.8C52.6,-40.9,65.3,-29.6,70.3,-15.3C75.3,-1,72.6,16.3,64.2,30.1C55.8,43.9,41.7,54.2,26.1,61.3C10.5,68.4,-6.6,72.3,-23.4,68.6C-40.2,64.9,-56.7,53.6,-65.9,38C-75.1,22.4,-77,2.5,-71.6,-14.4C-66.2,-31.3,-53.5,-45.2,-39.4,-53.8C-25.3,-62.4,-9.8,-65.7,3.6,-70C17,-74.3,26.4,-58.7,39.5,-49.8Z"
+        transform="translate(100 100)"
+      />
+    </svg>
+
+    <!-- 2. ESCOLHA O ESPORTE: trilho com rolagem lateral; preco vem da primeira quadra ativa do tipo -->
+    <section class="secao">
+      <div class="secao-cabecalho">
+        <h2>Escolha o esporte</h2>
+        <a class="link-dourado" routerLink="/quadras">Ver todas</a>
+      </div>
+
+      <div class="trilho-esportes">
+        @for (esporte of esportes; track esporte.tipo) {
+          <a class="cartao-esporte" [routerLink]="linkDoEsporte(esporte.tipo)">
+            <app-foto-esporte class="cartao-foto" [tipo]="esporte.tipo"></app-foto-esporte>
+            <span class="cartao-info">
+              <span class="cartao-nome">{{ esporte.nome }}</span>
+              @if (precoDoEsporte(esporte.tipo); as preco) {
+                <span class="cartao-preco">{{ preco }}</span>
+              }
+            </span>
+          </a>
+        }
+      </div>
+    </section>
+
+    <!-- 3. COMO FUNCIONA: lista numerada; ol semantico para leitores de tela anunciarem a ordem -->
+    <section class="secao">
+      <h2>Como funciona</h2>
+      <ol class="passos">
+        @for (passo of passos; track passo.titulo; let i = $index) {
+          <li class="passo">
+            <span class="passo-numero" aria-hidden="true">{{ i + 1 }}</span>
+            <span class="passo-texto">
+              <span class="passo-titulo">{{ passo.titulo }}</span>
+              <span class="passo-descricao">{{ passo.descricao }}</span>
+            </span>
+          </li>
+        }
+      </ol>
+    </section>
+
+    <!-- 4. ESTRUTURA: comodidades em grade de 3, so icone + titulo curto -->
+    <section class="secao">
+      <h2 class="visualmente-oculto">Estrutura do complexo</h2>
+      <ul class="estrutura">
+        @for (item of estrutura; track item.titulo) {
+          <li class="item-estrutura">
+            <ion-icon [name]="item.icone" aria-hidden="true"></ion-icon>
+            <span>{{ item.titulo }}</span>
+          </li>
+        }
+      </ul>
+    </section>
+
+    <!-- 5. RODAPE: acesso do admin discreto, sem chamar atencao de quem so quer ver as quadras -->
+    <footer class="rodape">
+      <a routerLink="/login">Acesso administrador</a>
+    </footer>
+  </main>
 </ion-content>

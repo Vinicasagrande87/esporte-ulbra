@@ -30,3 +30,52 @@ ion-tabs > .tabs-inner {
   right: 0 !important;
   bottom: 56px !important; // altura padrao da ion-tab-bar
 }
+
+/*
+ * Visual Ulbra em todas as telas (mesmo da home): degrade verde-petroleo no fundo e detalhes dourados.
+ * As cores base (fundo, texto, dourado como "primary") ficam em theme/variables.css; aqui vai so o
+ * que nao e variavel do Ionic. O degrade vai no --background do ion-content para cobrir a pagina
+ * inteira, inclusive o fim da rolagem.
+ */
+ion-content {
+  --background: radial-gradient(140% 60% at 10% 40%, #0e6a5c 0%, #0a5a4e 40%, #053830 100%);
+}
+
+// Titulos em Space Grotesk, como na home
+ion-title,
+h1,
+h2,
+h3 {
+  font-family: "Space Grotesk", "Inter", system-ui, sans-serif;
+}
+
+// Filete dourado fino separando as barras do conteudo
+ion-header ion-toolbar {
+  --border-color: rgba(226, 182, 122, 0.35);
+  --border-width: 0 0 1px 0;
+}
+
+ion-tab-bar {
+  border-top: 1px solid rgba(226, 182, 122, 0.35);
+}
+
+// Cartoes e listas com cara de "bloco" da home: fundo verde escuro translucido + contorno dourado
+ion-card {
+  border: 1px solid rgba(226, 182, 122, 0.25);
+  border-radius: 16px;
+  box-shadow: none;
+}
+
+ion-list-header {
+  color: #e2b67a;
+}
+
+// Texto secundario dos itens (o <p> dentro do ion-label) no tom claro da home
+ion-label p {
+  color: #cfe3de !important; // o Ionic aplica a cor do step com seletor de maior especificidade
+}
+
+// Badges e notas em dourado ja vem do --ion-color-primary; links soltos tambem ficam dourados
+a {
+  color: #e2b67a;
+}

@@ -1,124 +1,448 @@
+// Paleta da identidade Ulbra usada na home (so verde-petroleo + dourado)
+$verde-escuro: #053830;
+$verde-base: #0a5a4e;
+$verde-blob: #0f6b5d;
+$dourado: #e2b67a;
+$dourado-contorno: #d9ae74;
+$texto-sobre-dourado: #063b33;
+$texto-secundario: #cfe3de;
+
+$fonte-titulo: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+$fonte-texto: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+// O degrade vai no --background do proprio ion-content: assim ele cobre a pagina inteira,
+// inclusive o "fim" da rolagem, e nunca aparece fundo branco embaixo
 .home-content {
-  --background: var(--ion-background-color, #fff);
+  --background: radial-gradient(140% 60% at 10% 40%, #0e6a5c 0%, #{$verde-base} 40%, #{$verde-escuro} 100%);
+  --color: #fff;
+  font-family: $fonte-texto;
 }
 
-// Faixa solida com o titulo, acima das cores dos esportes (nunca sobrepoe o texto de nenhuma faixa)
-.titulo-topo {
-  position: relative;
-  text-align: center;
-  padding: 2.5rem 1.5rem 2rem;
-  background: #123a2b; // verde bem escuro, remete a grama/quadra sem competir com as cores abaixo
+h1,
+h2 {
+  font-family: $fonte-titulo;
   color: #fff;
-
-  h1 {
-    font-size: 2rem;
-    font-weight: 700;
-    margin: 0 0 0.4rem;
-  }
-
-  p {
-    margin: 0;
-    font-size: 1.05rem;
-    opacity: 0.9;
-  }
+  margin: 0;
 }
 
-.logo-canto {
+// Esconde visualmente mas mantem para leitor de tela (titulo da secao de estrutura)
+.visualmente-oculto {
   position: absolute;
-  top: 0.9rem;
-  left: 1rem;
-  width: 48px;
-  height: 48px;
-}
-
-// Header dividido em grade 3 colunas x 2 linhas, uma faixa por esporte, tamanho uniforme
-.header-esportes {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-}
-
-.secao-esporte {
-  position: relative;
-  display: block;
-  aspect-ratio: 1 / 1; // mantem cada faixa quadrada, uniforme entre si
+  width: 1px;
+  height: 1px;
   overflow: hidden;
-  color: #fff;
-  text-decoration: none; // e um <a>, mas nao deve parecer link de texto
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
-.foto-fundo {
+// Foco visivel em todos os links da home (navegacao por teclado), em dourado para combinar
+a:focus-visible {
+  outline: 2px solid $dourado;
+  outline-offset: 3px;
+}
+
+// ---------------------------------------------------------------- 1. HERO
+.hero {
+  position: relative;
+  height: 430px;
+  overflow: hidden;
+}
+
+.hero-foto {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 30%; // mantem a acao do jogo (meio-alto da foto) no enquadramento
+}
+
+// Escurece o topo (legibilidade do logo/botao) e funde a base da foto no verde da pagina
+.hero-degrade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(5, 56, 48, 0.55) 0%,
+    rgba(5, 56, 48, 0) 30%,
+    rgba(10, 90, 78, 0.85) 75%,
+    $verde-base 100%
+  );
+}
+
+// Conteudo do hero centralizado na mesma largura da pagina, mesmo com a foto ocupando tudo
+.hero-conteudo {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: calc(16px + env(safe-area-inset-top)) 20px 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.hero-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.marca {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.marca-logo {
+  width: 36px;
+  height: 36px;
+}
+
+.marca-nome {
+  font-family: $fonte-titulo;
+  font-weight: 700;
+  font-size: 22px;
+  color: $dourado;
+  letter-spacing: 0.5px;
+}
+
+// Pilula de 40px; o ::after amplia a area de toque para 44px sem mudar o desenho
+.botao-entrar {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(226, 182, 122, 0.6);
+  background: rgba(5, 56, 48, 0.55);
+  backdrop-filter: blur(6px);
+  color: #fff;
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: none;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -2px;
+  }
+}
+
+.rotulo {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: $dourado;
+  margin-bottom: 10px;
+}
+
+.hero-chamada h1 {
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1.02;
+  margin-bottom: 22px;
+}
+
+.botao-reservar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 52px;
+  padding: 0 24px;
+  border-radius: 14px;
+  background: $dourado;
+  color: $texto-sobre-dourado;
+  font-weight: 700;
+  font-size: 16px;
+  text-decoration: none;
+  box-shadow: 0 8px 24px rgba(5, 56, 48, 0.45);
+  transition: transform 0.15s ease, background 0.15s ease;
+
+  &:hover {
+    background: #e9c48f;
+  }
+
+  &:active {
+    transform: scale(0.98);
+  }
+}
+
+// ---------------------------------------------------------------- CONTEUDO
+// Coluna central: mobile first (~390px) e, no desktop, nao estica alem de 480px
+.pagina {
+  position: relative;
+  overflow: hidden; // corta os blobs que saem pelas bordas (sem rolagem horizontal na pagina)
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 8px 0 24px;
+}
+
+// Blobs decorativos: z-index 0, todo o conteudo fica em z-index 1 por cima deles
+.blob {
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+
+  path {
+    fill: rgba(15, 107, 93, 0.45); // #0F6B5D a 45%
+    stroke: $dourado-contorno;
+    stroke-width: 1px;
+    vector-effect: non-scaling-stroke; // contorno fica com 1px mesmo com o svg escalado
+  }
+}
+
+// Saindo pela direita, na altura do "Como funciona" (os textos ocupam o lado esquerdo)
+.blob-direita {
+  width: 260px;
+  top: 300px;
+  right: -170px;
+}
+
+// Saindo pela esquerda, atras do bloco de estrutura/rodape
+.blob-esquerda {
+  width: 220px;
+  bottom: -40px;
+  left: -150px;
+}
+
+.secao {
+  position: relative;
+  z-index: 1;
+  padding: 0 20px;
+  margin-top: 28px;
+
+  h2 {
+    font-size: 20px;
+    font-weight: 600;
+    margin-bottom: 14px;
+  }
+}
+
+.secao-cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  h2 {
+    margin-bottom: 0;
+  }
+}
+
+// Link "Ver todas": 44px de altura para facilitar o toque
+.link-dourado {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px;
+  color: $dourado;
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+// ---------------------------------------------------------------- 2. ESPORTES
+// Trilho horizontal: sangra ate a borda da tela (margem negativa) para indicar que ha mais cartoes
+.trilho-esportes {
+  display: flex;
+  gap: 12px;
+  margin: 4px -20px 0;
+  padding: 4px 20px 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none; // Firefox
+
+  &::-webkit-scrollbar {
+    display: none; // Chrome/Safari
+  }
+}
+
+.cartao-esporte {
+  position: relative;
+  flex: 0 0 148px;
+  height: 196px;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid rgba(226, 182, 122, 0.35);
+  background: $verde-escuro; // aparece enquanto a foto carrega
+  scroll-snap-align: start;
+  text-decoration: none;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+
+  // Degrade escuro na base: garante contraste do nome/preco sobre qualquer foto
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(5, 56, 48, 0) 40%, rgba(5, 56, 48, 0.92) 100%);
+  }
+
+  &:hover {
+    border-color: $dourado;
+  }
+
+  &:active {
+    transform: scale(0.98);
+  }
+}
+
+.cartao-foto {
   position: absolute;
   inset: 0;
 }
 
-.nome-esporte {
+.cartao-info {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 0.6rem 0.4rem;
-  text-align: center;
+  z-index: 1; // acima do degrade
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cartao-nome {
+  font-size: 16px;
   font-weight: 700;
-  font-size: 0.9rem;
   color: #fff;
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.75), rgba(0, 0, 0, 0)); // legibilidade por cima da foto
 }
 
-// Secao "Nossa Estrutura": reforca comodidades que nao aparecem nas fotos das quadras
+.cartao-preco {
+  font-size: 13px;
+  font-weight: 600;
+  color: $dourado;
+}
+
+// ---------------------------------------------------------------- 3. COMO FUNCIONA
+.passos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.passo {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.passo-numero {
+  flex: 0 0 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid $dourado-contorno;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: $dourado;
+  font-family: $fonte-titulo;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.passo-texto {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 5px; // alinha a primeira linha com o centro do circulo
+}
+
+.passo-titulo {
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.passo-descricao {
+  font-size: 13px;
+  color: $texto-secundario;
+}
+
+// ---------------------------------------------------------------- 4. ESTRUTURA
 .estrutura {
-  padding: 2.5rem 1.5rem 3rem;
-  text-align: center;
-  background: var(--ion-color-light, #f4f5f8);
-
-  h2 {
-    margin: 0 0 1.75rem;
-    font-size: 1.4rem;
-  }
-}
-
-.grade-estrutura {
+  list-style: none;
+  margin: 0;
+  padding: 18px 8px;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 1.5rem;
-  max-width: 800px;
-  margin: 0 auto;
-
-  @media (max-width: 620px) {
-    grid-template-columns: 1fr; // empilha em telas pequenas
-  }
+  gap: 8px;
+  border-radius: 16px;
+  background: rgba(5, 56, 48, 0.55);
+  border: 1px solid rgba(226, 182, 122, 0.25);
 }
 
 .item-estrutura {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.4rem;
+  gap: 8px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 500;
+  color: #fff;
 
   ion-icon {
-    font-size: 2.5rem;
-    color: #1e824c; // mesmo verde da faixa de acoes, reforca a identidade visual
-  }
-
-  h3 {
-    margin: 0;
-    font-size: 1rem;
-  }
-
-  p {
-    margin: 0;
-    font-size: 0.9rem;
-    color: var(--ion-color-medium);
+    font-size: 26px;
+    color: $dourado;
   }
 }
 
-// Acesso do admin: link discreto, pequeno e sem destaque, so pra quem ja sabe que precisa dele
+// ---------------------------------------------------------------- 5. RODAPE
 .rodape {
+  position: relative;
+  z-index: 1;
+  margin-top: 24px;
   text-align: center;
-  padding: 1.25rem;
 
   a {
-    font-size: 0.8rem;
-    color: var(--ion-color-medium);
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px; // area de toque, mesmo com texto pequeno
+    padding: 0 12px;
+    font-size: 12px;
+    color: $texto-secundario;
     text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}
+
+// ---------------------------------------------------------------- DESKTOP
+// Em telas largas, a coluna cresce um pouco e o trilho vira grade (sem precisar rolar de lado)
+@media (min-width: 768px) {
+  .hero-conteudo,
+  .pagina {
+    max-width: 720px;
+  }
+
+  .hero-chamada h1 {
+    font-size: 52px;
+  }
+
+  .trilho-esportes {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+    margin: 4px 0 0;
+    padding: 4px 0 8px;
+    overflow: visible;
+  }
+
+  .cartao-esporte {
+    height: 196px;
+  }
+
+  .blob-direita {
+    right: -140px;
   }
 }

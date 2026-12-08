@@ -18,4 +18,9 @@ router.get('/', auth, reservaController.listar); // admin ve todas, cliente ve s
 router.patch('/:id/cancelar', auth, reservaController.cancelar); // dono da reserva ou admin cancela
 router.patch('/:id/pagamento', auth, isAdmin, reservaController.atualizarPagamento); // so admin marca pagamento
 
+// Aviso de novas reservas (sino no topo das telas do admin): so o admin usa
+router.get('/nao-visualizadas/contagem', auth, isAdmin, reservaController.contarNaoVisualizadas);
+router.get('/nao-visualizadas', auth, isAdmin, reservaController.listarNaoVisualizadas);
+router.patch('/marcar-visualizadas', auth, isAdmin, reservaController.marcarVisualizadas);
+
 module.exports = router; // exporta o roteador

@@ -31,11 +31,12 @@ describe('POST /api/despesas', () => {
 
     const resposta = await request(app)
       .post('/api/despesas')
+      // categoria "outro" nao exige comprovante (agua/luz exigem, ver describe proprio mais abaixo)
       .set('Authorization', `Bearer ${token}`)
-      .send({ categoria: 'luz', descricao: 'Conta de luz de agosto', valor: 450.5, data: '2026-08-10' });
+      .send({ categoria: 'outro', descricao: 'Material de limpeza', valor: 450.5, data: '2026-08-10' });
 
     expect(resposta.status).toBe(201);
-    expect(resposta.body.categoria).toBe('luz');
+    expect(resposta.body.categoria).toBe('outro');
   });
 
   it('cliente comum nao pode lancar despesa', async () => {
@@ -116,11 +117,11 @@ describe('GET /api/relatorios/resumo-financeiro', () => {
       valor_gasto: 30,
     });
 
-    // Uma despesa operacional de R$20
+    // Uma despesa operacional de R$20 (categoria "outro" nao exige comprovante)
     await request(app)
       .post('/api/despesas')
       .set('Authorization', `Bearer ${tokenAdmin}`)
-      .send({ categoria: 'agua', valor: 20, data: '2099-06-01' });
+      .send({ categoria: 'outro', valor: 20, data: '2099-06-01' });
 
     const resposta = await request(app)
       .get('/api/relatorios/resumo-financeiro')

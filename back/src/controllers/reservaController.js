@@ -92,6 +92,59 @@ async function criar(req, res, next) {
   }
 }
 
+// GET /reservas/nao-visualizadas/contagem - quantas reservas ativas o admin ainda nao viu
+// (usado pelo sino de aviso no topo das telas do admin)
+async function contarNaoVisualizadas(req, res, next) {
+  try {
+    const { count } = await db('reservas')
+      .where('visualizada_admin', false)
+      .andWhere('status', '!=', 'cancelada')
+      .count('id as count')
+      .first();
+
+    return res.json({ total: Number(count) });
+  } catch (erro) {
+    return next(erro);
+  }
+}
+
+// GET /reservas/nao-visualizadas - detalhe das reservas novas (dia, horario, quadra, nome/contato de
+// quem reservou), usado pelo painel que abre ao clicar no sino
+async function listarNaoVisualizadas(req, res, next) {
+  try {
+    const reservas = await db('reservas')
+      .leftJoin('quadras', 'quadras.id', 'reservas.quadra_id')
+      .leftJoin('usuarios', 'usuarios.id', 'reservas.usuario_id')
+      .where('reservas.visualizada_admin', false)
+      .andWhere('reservas.status', '!=', 'cancelada')
+      .select(
+        'reservas.id',
+        'reservas.data',
+        'reservas.hora_inicio',
+        'reservas.hora_fim',
+        'quadras.nome as quadra_nome',
+        // quem reservou logado usa o nome/telefone da conta; visitante sem login usa os dados informados na hora
+        db.raw('coalesce(usuarios.nome, reservas.nome_visitante) as nome'),
+        db.raw('coalesce(usuarios.telefone, reservas.telefone_visitante) as telefone')
+      )
+      .orderBy('reservas.created_at', 'desc'); // mais recentes primeiro
+
+    return res.json(reservas);
+  } catch (erro) {
+    return next(erro);
+  }
+}
+
+// PATCH /reservas/marcar-visualizadas - admin abriu a Agenda Geral, entao zera o aviso
+async function marcarVisualizadas(req, res, next) {
+  try {
+    await db('reservas').where('visualizada_admin', false).update({ visualizada_admin: true });
+    return res.json({ ok: true });
+  } catch (erro) {
+    return next(erro);
+  }
+}
+
 // PATCH /reservas/:id/cancelar - cancela uma reserva (dono ou admin)
 async function cancelar(req, res, next) {
   try {
@@ -125,4 +178,13 @@ async function atualizarPagamento(req, res, next) {
 }
 
 // Exporta as funcoes do controller
-module.exports = { listar, disponibilidade, criar, cancelar, atualizarPagamento };
+module.exports = {
+  listar,
+  disponibilidade,
+  criar,
+  cancelar,
+  atualizarPagamento,
+  contarNaoVisualizadas,
+  listarNaoVisualizadas,
+  marcarVisualizadas,
+};

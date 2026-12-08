@@ -60,7 +60,7 @@ async function criar(req, res, next) {
 // PATCH /recorrencias/:id/cancelar - encerra a serie inteira (nao afeta ocorrencias ja passadas)
 async function cancelar(req, res, next) {
   try {
-    const recorrencia = await reservaService.cancelarRecorrencia(db, req.params.id); // aplica a regra de negocio 6
+    const recorrencia = await reservaService.cancelarRecorrencia(db, req.params.id, req.usuario); // regras 6 e 7
     return res.json(recorrencia);
   } catch (erro) {
     return next(erro);

@@ -117,6 +117,82 @@ describe('POST /api/reservas', () => {
     expect(admin).toBeDefined(); // apenas para deixar claro que o admin existe no cenario
   });
 
+  it('permite reservas encostadas (uma termina exatamente quando a outra comeca)', async () => {
+    const cliente = await criarUsuario({ role: 'cliente' });
+    const quadra = await criarQuadra();
+    const token = gerarTokenTeste(cliente);
+
+    const primeira = await request(app)
+      .post('/api/reservas')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '10:00', hora_fim: '11:00' });
+    expect(primeira.status).toBe(201);
+
+    // comeca exatamente quando a primeira termina (11:00) - nao deve ser tratado como conflito
+    const segunda = await request(app)
+      .post('/api/reservas')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '11:00', hora_fim: '12:00' });
+    expect(segunda.status).toBe(201);
+  });
+
+  it('rejeita reserva com hora_fim igual a hora_inicio (regra de negocio 3)', async () => {
+    const cliente = await criarUsuario({ role: 'cliente' });
+    const quadra = await criarQuadra();
+    const token = gerarTokenTeste(cliente);
+
+    const resposta = await request(app)
+      .post('/api/reservas')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '10:00', hora_fim: '10:00' });
+
+    expect(resposta.status).toBe(400);
+  });
+
+  it('rejeita reserva em quadra inativa (regra de negocio 1)', async () => {
+    const cliente = await criarUsuario({ role: 'cliente' });
+    const quadra = await criarQuadra();
+    await db('quadras').where({ id: quadra.id }).update({ ativa: false });
+    const token = gerarTokenTeste(cliente);
+
+    const resposta = await request(app)
+      .post('/api/reservas')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '10:00', hora_fim: '11:00' });
+
+    expect(resposta.status).toBe(400);
+  });
+
+  it('admin cria reserva em nome de outro usuario (atendimento por telefone)', async () => {
+    const admin = await criarUsuario({ role: 'admin' });
+    const cliente = await criarUsuario({ role: 'cliente' });
+    const quadra = await criarQuadra();
+    const tokenAdmin = gerarTokenTeste(admin);
+
+    const resposta = await request(app)
+      .post('/api/reservas')
+      .set('Authorization', `Bearer ${tokenAdmin}`)
+      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '10:00', hora_fim: '11:00', usuario_id: cliente.id });
+
+    expect(resposta.status).toBe(201);
+    expect(resposta.body.usuario_id).toBe(cliente.id); // a reserva fica em nome do cliente, nao do admin
+  });
+
+  it('cliente comum nao consegue criar reserva em nome de outro usuario (usuario_id e ignorado)', async () => {
+    const cliente = await criarUsuario({ role: 'cliente' });
+    const outroUsuario = await criarUsuario({ role: 'cliente', email: 'vitima@teste.com' });
+    const quadra = await criarQuadra();
+    const token = gerarTokenTeste(cliente);
+
+    const resposta = await request(app)
+      .post('/api/reservas')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '10:00', hora_fim: '11:00', usuario_id: outroUsuario.id });
+
+    expect(resposta.status).toBe(201);
+    expect(resposta.body.usuario_id).toBe(cliente.id); // ignora o usuario_id enviado, usa quem esta logado
+  });
+
   it('rejeita reserva para uma data/hora que ja passou (regra de negocio)', async () => {
     const cliente = await criarUsuario({ role: 'cliente' });
     const quadra = await criarQuadra();
@@ -186,5 +262,123 @@ describe('PATCH /api/reservas/:id/cancelar', () => {
       .set('Authorization', `Bearer ${tokenAdmin}`);
 
     expect(resposta.status).toBe(200); // admin pode cancelar reserva de qualquer cliente
+  });
+});
+
+describe('Aviso de reservas novas para o admin (sino no topo das telas do admin)', () => {
+  it('lista o detalhe (dia, horario, quadra, nome/contato) das reservas nao visualizadas', async () => {
+    const cliente = await criarUsuario({ role: 'cliente', email: 'joana@teste.com' });
+    // forca um nome/telefone conhecidos pra conferir no detalhe (o helper gera nome generico)
+    await db('usuarios').where({ id: cliente.id }).update({ nome: 'Joana Cliente', telefone: '51911112222' });
+    const admin = await criarUsuario({ role: 'admin' });
+    const quadra = await criarQuadra();
+    const tokenCliente = gerarTokenTeste(cliente);
+    const tokenAdmin = gerarTokenTeste(admin);
+
+    // reserva de cliente logado
+    await request(app)
+      .post('/api/reservas')
+      .set('Authorization', `Bearer ${tokenCliente}`)
+      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '09:00', hora_fim: '10:00' });
+
+    // reserva de visitante sem login
+    await request(app)
+      .post('/api/reservas')
+      .send({
+        quadra_id: quadra.id,
+        data: DATA_FUTURA,
+        hora_inicio: '13:00',
+        hora_fim: '14:00',
+        nome: 'Marcos Visitante',
+        telefone: '51933334444',
+        email: 'marcos@teste.com',
+        endereco: 'Rua Teste, 1',
+      });
+
+    const resposta = await request(app).get('/api/reservas/nao-visualizadas').set('Authorization', `Bearer ${tokenAdmin}`);
+
+    expect(resposta.status).toBe(200);
+    expect(resposta.body).toHaveLength(2);
+
+    const daJoana = resposta.body.find((r) => r.hora_inicio === '09:00');
+    expect(daJoana.nome).toBe('Joana Cliente');
+    expect(daJoana.telefone).toBe('51911112222');
+    expect(daJoana.quadra_nome).toBe(quadra.nome);
+
+    const doMarcos = resposta.body.find((r) => r.hora_inicio === '13:00');
+    expect(doMarcos.nome).toBe('Marcos Visitante');
+    expect(doMarcos.telefone).toBe('51933334444');
+  });
+
+  it('bloqueia cliente comum de acessar o detalhe das reservas nao visualizadas', async () => {
+    const cliente = await criarUsuario({ role: 'cliente' });
+    const token = gerarTokenTeste(cliente);
+
+    const resposta = await request(app).get('/api/reservas/nao-visualizadas').set('Authorization', `Bearer ${token}`);
+
+    expect(resposta.status).toBe(403);
+  });
+});
+
+describe('Aviso de reservas novas para o admin (badge da Agenda Geral)', () => {
+  it('conta reservas nao visualizadas e zera a contagem depois de marcar como visualizadas', async () => {
+    const cliente = await criarUsuario({ role: 'cliente' });
+    const admin = await criarUsuario({ role: 'admin' });
+    const quadra = await criarQuadra();
+    const tokenCliente = gerarTokenTeste(cliente);
+    const tokenAdmin = gerarTokenTeste(admin);
+
+    await request(app)
+      .post('/api/reservas')
+      .set('Authorization', `Bearer ${tokenCliente}`)
+      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '09:00', hora_fim: '10:00' });
+
+    const contagemAntes = await request(app)
+      .get('/api/reservas/nao-visualizadas/contagem')
+      .set('Authorization', `Bearer ${tokenAdmin}`);
+    expect(contagemAntes.body.total).toBe(1); // a reserva recem-criada ainda nao foi vista
+
+    const marcar = await request(app)
+      .patch('/api/reservas/marcar-visualizadas')
+      .set('Authorization', `Bearer ${tokenAdmin}`);
+    expect(marcar.status).toBe(200);
+
+    const contagemDepois = await request(app)
+      .get('/api/reservas/nao-visualizadas/contagem')
+      .set('Authorization', `Bearer ${tokenAdmin}`);
+    expect(contagemDepois.body.total).toBe(0); // zerou apos o admin "ver" a agenda
+  });
+
+  it('reserva cancelada nao conta no aviso do admin', async () => {
+    const cliente = await criarUsuario({ role: 'cliente' });
+    const admin = await criarUsuario({ role: 'admin' });
+    const quadra = await criarQuadra();
+    const tokenCliente = gerarTokenTeste(cliente);
+    const tokenAdmin = gerarTokenTeste(admin);
+
+    const criada = await request(app)
+      .post('/api/reservas')
+      .set('Authorization', `Bearer ${tokenCliente}`)
+      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '11:00', hora_fim: '12:00' });
+
+    await request(app)
+      .patch(`/api/reservas/${criada.body.id}/cancelar`)
+      .set('Authorization', `Bearer ${tokenCliente}`);
+
+    const contagem = await request(app)
+      .get('/api/reservas/nao-visualizadas/contagem')
+      .set('Authorization', `Bearer ${tokenAdmin}`);
+    expect(contagem.body.total).toBe(0);
+  });
+
+  it('bloqueia cliente comum de acessar a contagem de reservas nao visualizadas', async () => {
+    const cliente = await criarUsuario({ role: 'cliente' });
+    const tokenCliente = gerarTokenTeste(cliente);
+
+    const resposta = await request(app)
+      .get('/api/reservas/nao-visualizadas/contagem')
+      .set('Authorization', `Bearer ${tokenCliente}`);
+
+    expect(resposta.status).toBe(403);
   });
 });

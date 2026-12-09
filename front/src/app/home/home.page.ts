@@ -1,6 +1,6 @@
 // Tela inicial (landing page) do site: primeira coisa que qualquer visitante ve, antes do login.
 // Nao exige autenticacao - apresenta os esportes com o preco por hora; clicar em um deles leva
-// direto pra quadra correspondente, onde o visitante ve a agenda (reservar pede login la, nao aqui).
+// direto pra quadra correspondente, onde o visitante ve os horarios e reserva com nome e telefone.
 // Visual: so verde-petroleo + dourado da identidade Ulbra; quem diferencia os esportes sao as fotos.
 // As fontes (Space Grotesk e Inter) sao carregadas no index.html.
 import { Component, OnInit, inject } from '@angular/core';
@@ -55,11 +55,12 @@ export class HomePage implements OnInit {
     { nome: 'Beach Tênis', tipo: 'beach_tenis' },
   ];
 
-  // Passo a passo da reserva: deixa claro que ver a agenda nao exige conta, so reservar
+  // Passo a passo da reserva: deixa claro que nao precisa de conta
   passos: PassoHome[] = [
     { titulo: 'Escolha a quadra', descricao: 'Vôlei, futsal, tênis e mais.' },
-    { titulo: 'Veja a agenda', descricao: 'Horários livres sem precisar de login.' },
-    { titulo: 'Reserve', descricao: 'Entre na sua conta e confirme o horário.' },
+    { titulo: 'Escolha dia e horário', descricao: 'Veja os horários livres e o valor de cada um.' },
+    { titulo: 'Informe nome e telefone', descricao: 'Sem cadastro e sem senha.' },
+    { titulo: 'Pague o sinal e pronto', descricao: 'Pix + comprovante no WhatsApp. O complexo confirma.' },
   ];
 
   // Comodidades do complexo (reforcam o que nao aparece nas fotos das quadras)

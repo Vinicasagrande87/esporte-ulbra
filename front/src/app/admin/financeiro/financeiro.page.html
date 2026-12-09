@@ -1,0 +1,117 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start"><ion-menu-button></ion-menu-button></ion-buttons>
+    <ion-title>Despesas e profissionais</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <div class="conteudo">
+    <ion-segment [value]="aba()" (ionChange)="aba.set($any($event.detail.value))">
+      <ion-segment-button value="despesas">Contas e despesas</ion-segment-button>
+      <ion-segment-button value="profissionais">Profissionais (folha)</ion-segment-button>
+    </ion-segment>
+
+    @if (erro()) {
+      <p class="erro">{{ erro() }}</p>
+    }
+
+    @if (aba() === 'despesas') {
+      <div class="titulo-secao">
+        <ion-button fill="outline" size="small" (click)="mudarMes(-1)"><ion-icon slot="icon-only" name="chevron-back-outline"></ion-icon></ion-button>
+        <h2>{{ mesPorExtenso(mes()) }}</h2>
+        <ion-button fill="outline" size="small" (click)="mudarMes(1)"><ion-icon slot="icon-only" name="chevron-forward-outline"></ion-icon></ion-button>
+      </div>
+
+      <div class="numeros">
+        <div class="numero"><span>Água</span><strong>{{ moeda(totalPorCategoria()['agua']) }}</strong></div>
+        <div class="numero"><span>Luz</span><strong>{{ moeda(totalPorCategoria()['luz']) }}</strong></div>
+        <div class="numero"><span>Profissionais</span><strong>{{ moeda(totalPorCategoria()['funcionarios']) }}</strong></div>
+        <div class="numero"><span>Outras</span><strong>{{ moeda(totalPorCategoria()['outro']) }}</strong></div>
+        <div class="numero negativo"><span>Total do mês</span><strong>{{ moeda(totalMes()) }}</strong></div>
+      </div>
+
+      <div class="titulo-secao"><h2>Lançar despesa</h2></div>
+      <div class="cartao">
+        <div class="grade-formulario">
+          <label class="campo-nativo">
+            Tipo
+            <select [(ngModel)]="form.categoria">
+              <option value="luz">Conta de luz</option>
+              <option value="agua">Conta de água</option>
+              <option value="outro">Outra despesa</option>
+            </select>
+          </label>
+          <label class="campo-nativo">Valor (R$) <input type="number" min="0" step="0.01" [(ngModel)]="form.valor" /></label>
+          <label class="campo-nativo">Data de referência <input type="date" [(ngModel)]="form.data" /></label>
+          <label class="campo-nativo">Descrição <input [(ngModel)]="form.descricao" placeholder="Ex: conta de dezembro" /></label>
+          <label class="campo-nativo">
+            Comprovante (PDF ou foto){{ exigeComprovante ? ' — obrigatório' : ' — opcional' }}
+            <input type="file" accept="application/pdf,image/*" (change)="aoEscolherArquivo($event)" />
+          </label>
+        </div>
+        <p class="explicacao">O salário dos profissionais é lançado sozinho todo mês (aba "Profissionais").</p>
+        <ion-button (click)="salvarDespesa()" [disabled]="!form.valor || !form.data">Lançar despesa</ion-button>
+      </div>
+
+      <div class="titulo-secao"><h2>Despesas do mês</h2></div>
+      <div class="rolagem-horizontal">
+        <table class="tabela">
+          <thead>
+            <tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Valor</th><th>Comprovante</th><th></th></tr>
+          </thead>
+          <tbody>
+            @for (d of despesas(); track d.id) {
+              <tr>
+                <td>{{ dataBR(d.data) }}</td>
+                <td>{{ nomesCategoria[d.categoria] }}</td>
+                <td>{{ d.descricao || '-' }}</td>
+                <td>{{ moeda(d.valor) }}</td>
+                <td>
+                  @if (linkComprovante(d); as link) {
+                    <a [href]="link" target="_blank" rel="noopener">Abrir</a>
+                  } @else {
+                    -
+                  }
+                </td>
+                <td><ion-button fill="clear" color="danger" size="small" (click)="removerDespesa(d)"><ion-icon slot="icon-only" name="trash-outline"></ion-icon></ion-button></td>
+              </tr>
+            } @empty {
+              <tr><td colspan="6" class="vazio">Nenhuma despesa neste mês.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p class="explicacao">
+        Profissionais com salário fixo (zelador, recepção...). Todo mês, cada profissional ativo vira automaticamente uma
+        despesa "Profissionais" no valor do salário. Isso é diferente do login da equipe (tela "Equipe e acessos").
+      </p>
+      <div class="cartao">
+        <div class="grade-formulario">
+          <label class="campo-nativo">Nome <input [(ngModel)]="formProfissional.nome" /></label>
+          <label class="campo-nativo">Salário mensal (R$) <input type="number" min="0" step="0.01" [(ngModel)]="formProfissional.salario" /></label>
+        </div>
+        <ion-button (click)="salvarProfissional()" [disabled]="!formProfissional.nome || !formProfissional.salario">Adicionar profissional</ion-button>
+      </div>
+
+      <table class="tabela">
+        <thead>
+          <tr><th>Nome</th><th>Salário (R$)</th><th>Situação</th><th></th></tr>
+        </thead>
+        <tbody>
+          @for (p of profissionais(); track p.id) {
+            <tr>
+              <td>{{ p.nome }}</td>
+              <td class="campo-nativo"><input type="number" min="0" step="0.01" [value]="p.salario" (change)="atualizarSalario(p, $any($event.target).value)" style="width: 120px" /></td>
+              <td><span class="selo" [class.confirmada]="p.ativo" [class.inativo]="!p.ativo">{{ p.ativo ? 'Ativo' : 'Inativo' }}</span></td>
+              <td><ion-button fill="clear" size="small" [color]="p.ativo ? 'danger' : 'success'" (click)="alternarProfissional(p)">{{ p.ativo ? 'Desativar' : 'Reativar' }}</ion-button></td>
+            </tr>
+          } @empty {
+            <tr><td colspan="4" class="vazio">Nenhum profissional cadastrado.</td></tr>
+          }
+        </tbody>
+      </table>
+    }
+  </div>
+</ion-content>

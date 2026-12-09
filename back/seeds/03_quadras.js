@@ -1,6 +1,8 @@
 // Seed: cria as quadras de exemplo (volei, futsal, tenis, basquete, futevolei e beach tenis)
 exports.seed = async function (knex) {
-  // Limpa a tabela antes de repopular
+  // Limpa as tabelas antes de repopular
+  await knex('faixas_preco').del();
+  await knex('horarios_funcionamento').del();
   await knex('quadras').del();
 
   // Insere as quadras iniciais do complexo
@@ -48,4 +50,12 @@ exports.seed = async function (knex) {
       ativa: true,
     },
   ]);
+
+  // Todas abertas todos os dias das 07:00 as 23:00
+  const quadras = await knex('quadras').select('id');
+  await knex('horarios_funcionamento').insert(
+    quadras.flatMap(({ id }) =>
+      [0, 1, 2, 3, 4, 5, 6].map((dia) => ({ quadra_id: id, dia_semana: dia, hora_abertura: '07:00', hora_fechamento: '23:00' }))
+    )
+  );
 };

@@ -1,4 +1,4 @@
-// Servico responsavel por login, cadastro, e por manter o usuario logado em memoria/localStorage
+// Servico responsavel pelo login da equipe e por manter o usuario logado em memoria/localStorage
 import { Injectable, signal, computed } from '@angular/core'; // signal = estado reativo do Angular
 import { HttpClient } from '@angular/common/http'; // cliente HTTP para chamar a API
 import { Observable, tap } from 'rxjs'; // tap executa um efeito colateral sem alterar o valor emitido
@@ -19,12 +19,22 @@ export class AuthService {
   // Computed que diz se o usuario logado e admin (usado pelos guards e pelo menu)
   ehAdmin = computed(() => this.usuarioSignal()?.role === 'admin');
 
+  // Funcionario: so reservas e mensalistas
+  ehFuncionario = computed(() => this.usuarioSignal()?.role === 'funcionario');
+
   constructor(private http: HttpClient) {} // injeta o HttpClient do Angular
 
   // Le o usuario salvo no localStorage na inicializacao da aplicacao (mantem login entre recarregamentos)
+  // (sessoes antigas de cliente, de quando o cliente tinha conta, sao descartadas)
   private carregarUsuarioSalvo(): Usuario | null {
     const bruto = localStorage.getItem(CHAVE_USUARIO); // busca o JSON salvo, se existir
-    return bruto ? JSON.parse(bruto) : null; // converte de volta para objeto, ou devolve null
+    const usuario: Usuario | null = bruto ? JSON.parse(bruto) : null;
+    if (usuario && !['admin', 'funcionario'].includes(usuario.role)) {
+      localStorage.removeItem(CHAVE_USUARIO);
+      localStorage.removeItem(CHAVE_TOKEN);
+      return null;
+    }
+    return usuario;
   }
 
   // POST /auth/login - autentica o usuario e guarda token + dados em memoria e localStorage
@@ -34,11 +44,9 @@ export class AuthService {
       .pipe(tap((resposta) => this.persistirSessao(resposta))); // ao dar certo, salva a sessao
   }
 
-  // POST /auth/registrar - cria um novo cliente e ja autentica automaticamente
-  registrar(nome: string, email: string, senha: string, telefone?: string): Observable<RespostaAutenticacao> {
-    return this.http
-      .post<RespostaAutenticacao>(`${environment.apiUrl}/auth/registrar`, { nome, email, senha, telefone })
-      .pipe(tap((resposta) => this.persistirSessao(resposta)));
+  // PATCH /auth/senha - o proprio usuario troca a senha
+  trocarSenha(senhaAtual: string, novaSenha: string): Observable<{ ok: boolean }> {
+    return this.http.patch<{ ok: boolean }>(`${environment.apiUrl}/auth/senha`, { senha_atual: senhaAtual, nova_senha: novaSenha });
   }
 
   // Guarda o token e o usuario tanto no signal (para a UI reagir) quanto no localStorage (para persistir)

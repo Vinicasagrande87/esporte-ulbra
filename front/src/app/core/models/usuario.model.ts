@@ -1,13 +1,13 @@
-// Representa um usuario autenticado (admin ou cliente)
+// Usuario da equipe autenticado (so a equipe tem login; o cliente reserva com nome e telefone)
 export interface Usuario {
-  id: number; // identificador unico do usuario
-  nome: string; // nome de exibicao
-  email: string; // usado para login
-  role: 'admin' | 'cliente'; // define o papel de acesso no sistema
+  id: number;
+  nome: string;
+  email: string;
+  role: 'admin' | 'funcionario'; // admin = tudo; funcionario = so reservas e mensalistas
 }
 
-// Resposta devolvida pela API nas rotas de login/registro
+// Resposta devolvida pela API no login
 export interface RespostaAutenticacao {
-  usuario: Usuario; // dados basicos do usuario autenticado
-  token: string; // token JWT usado nas proximas requisicoes
+  usuario: Usuario;
+  token: string;
 }

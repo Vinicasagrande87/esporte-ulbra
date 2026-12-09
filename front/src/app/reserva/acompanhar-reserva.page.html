@@ -1,0 +1,103 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/" text=""></ion-back-button>
+    </ion-buttons>
+    <ion-title>Sua reserva</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <div class="pagina">
+    @if (reserva(); as r) {
+      @if (acabouDePedir && r.status === 'pendente') {
+        <div class="destaque">
+          <h1>Pedido enviado! 🎉</h1>
+          <p>Guarde esta página (ou o link enviado no WhatsApp): é por aqui que você acompanha a sua reserva.</p>
+        </div>
+      }
+
+      <!-- Situacao -->
+      <div class="status" [class]="'status status-' + r.status">
+        @switch (r.status) {
+          @case ('pendente') {
+            <strong>⏳ Aguardando confirmação</strong>
+            <span>O complexo confirma depois de receber o sinal.</span>
+          }
+          @case ('confirmada') {
+            <strong>✅ Reserva confirmada</strong>
+            <span>Te esperamos no horário!</span>
+          }
+          @case ('cancelada') {
+            <strong>❌ Reserva cancelada</strong>
+            <span>{{ r.motivo_cancelamento || 'Este horário foi liberado.' }}</span>
+          }
+        }
+      </div>
+
+      <!-- Dados da reserva -->
+      <div class="cartao">
+        <p class="quadra">{{ r.nome_quadra }}</p>
+        <p class="quando">{{ dataCurta(r.data) }} · {{ r.hora_inicio }} às {{ r.hora_fim }}</p>
+        <p>Em nome de <strong>{{ r.nome_cliente }}</strong></p>
+        <p class="valor">Total: {{ moeda(r.valor_cobrado) }}</p>
+      </div>
+
+      <!-- Como pagar o sinal -->
+      @if (r.status === 'pendente') {
+        <div class="cartao">
+          <h2>Como confirmar</h2>
+          <ol>
+            @if (r.valor_sinal > 0) {
+              <li>
+                Pague o sinal de <strong>{{ moeda(r.valor_sinal) }}</strong> via Pix
+                @if (config()?.chave_pix; as chave) {
+                  <div class="pix">
+                    <code>{{ chave }}</code>
+                    <ion-button size="small" (click)="copiarPix()">{{ copiado() ? 'Copiado!' : 'Copiar chave' }}</ion-button>
+                  </div>
+                }
+              </li>
+              <li>Envie o comprovante pelo WhatsApp do complexo.</li>
+            } @else {
+              <li>Fale com o complexo pelo WhatsApp para confirmar.</li>
+            }
+            <li>Assim que o complexo confirmar, esta página muda para <strong>confirmada</strong>.</li>
+          </ol>
+
+          @if (linkWhatsApp(); as link) {
+            <ion-button expand="block" color="success" [href]="link" target="_blank" rel="noopener">
+              {{ r.valor_sinal > 0 ? 'Enviar comprovante pelo WhatsApp' : 'Falar no WhatsApp' }}
+            </ion-button>
+          }
+          <ion-button expand="block" fill="clear" size="small" (click)="carregar()">Atualizar situação</ion-button>
+        </div>
+
+        <div class="desistir">
+          @if (!confirmarCancelamento()) {
+            <ion-button fill="clear" color="danger" size="small" (click)="confirmarCancelamento.set(true)">Desistir do pedido</ion-button>
+          } @else {
+            <p>Tem certeza? O horário será liberado para outras pessoas.</p>
+            <ion-button color="danger" size="small" (click)="cancelar()" [disabled]="cancelando()">Sim, cancelar</ion-button>
+            <ion-button fill="clear" size="small" (click)="confirmarCancelamento.set(false)">Voltar</ion-button>
+          }
+        </div>
+      }
+
+      @if (r.status === 'confirmada' && linkWhatsApp(); as link) {
+        <p class="dica">Precisa remarcar ou cancelar? <a [href]="link" target="_blank" rel="noopener">Fale com o complexo pelo WhatsApp</a>.</p>
+      }
+
+      @if (erro()) {
+        <p class="erro">{{ erro() }}</p>
+      }
+
+      <ion-button expand="block" fill="outline" routerLink="/quadras" class="ion-margin-top">Ver outras quadras</ion-button>
+    } @else if (erro()) {
+      <p class="erro">{{ erro() }}</p>
+      <ion-button expand="block" routerLink="/">Voltar ao início</ion-button>
+    } @else {
+      <ion-spinner name="crescent"></ion-spinner>
+    }
+  </div>
+</ion-content>

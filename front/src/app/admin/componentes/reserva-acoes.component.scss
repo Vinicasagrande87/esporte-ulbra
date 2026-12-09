@@ -1,0 +1,125 @@
+.reserva {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(5, 56, 48, 0.55);
+  border: 1px solid rgba(226, 182, 122, 0.3);
+}
+
+.topo {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: flex-start;
+
+  div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+}
+
+.cliente {
+  font-size: 1rem;
+}
+
+.valor {
+  font-weight: 700;
+  color: #e2b67a;
+  white-space: nowrap;
+}
+
+.linha {
+  margin: 6px 0 0;
+}
+
+.secundaria {
+  color: var(--ion-color-medium);
+  font-size: 0.88rem;
+}
+
+.pequena {
+  font-size: 0.8rem;
+  margin: 4px 0;
+}
+
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 10px;
+}
+
+.formulario {
+  margin-top: 8px;
+
+  &.grade {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 0 10px;
+
+    .largo {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+.erro {
+  color: #ffb4b4;
+  margin: 6px 0 0;
+}
+
+.selo {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+
+  &.pendente {
+    background: rgba(var(--ion-color-warning-rgb), 0.2);
+    color: var(--ion-color-warning);
+  }
+
+  &.confirmada,
+  &.pago {
+    background: rgba(var(--ion-color-success-rgb), 0.2);
+    color: var(--ion-color-success);
+  }
+
+  &.cancelada {
+    background: rgba(var(--ion-color-danger-rgb), 0.2);
+    color: #ffb4b4;
+  }
+
+  &.mensalista {
+    background: rgba(226, 182, 122, 0.2);
+    color: #e2b67a;
+  }
+
+  &.inativo {
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--ion-color-medium);
+  }
+}
+
+.campo-nativo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.8rem;
+  color: var(--ion-color-medium);
+  padding: 6px 0;
+
+  input,
+  select {
+    font: inherit;
+    font-size: 0.95rem;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.2);
+    border: 1px solid rgba(226, 182, 122, 0.3);
+    border-radius: 8px;
+    padding: 7px 10px;
+    color-scheme: dark;
+  }
+}

@@ -2,6 +2,10 @@
 // e criar/editar/desativar e restrito ao admin (aplicado nas rotas via middleware isAdmin)
 const db = require('../db'); // conexao com o banco
 const AppError = require('../utils/AppError'); // erro de regra de negocio
+const historicoService = require('../services/historicoService');
+
+// Horario com que uma quadra nova ja nasce funcionando (o admin ajusta depois na tela de horarios)
+const HORARIO_PADRAO = { hora_abertura: '07:00', hora_fechamento: '23:00' };
 
 // GET /quadras - lista todas as quadras (cliente ve para escolher onde reservar)
 async function listar(req, res, next) {
@@ -31,7 +35,7 @@ async function criar(req, res, next) {
   try {
     const { nome, tipo_esporte, valor_hora, descricao, foto_url } = req.body; // dados do formulario
 
-    if (!nome || !tipo_esporte || !valor_hora) {
+    if (!nome || !tipo_esporte || valor_hora === undefined || valor_hora === '' || Number(valor_hora) < 0) {
       throw new AppError('Nome, tipo de esporte e valor por hora sao obrigatorios', 400);
     }
 
@@ -46,7 +50,12 @@ async function criar(req, res, next) {
       })
       .returning('id'); // necessario no Postgres para saber o id gerado (SQLite tambem aceita)
 
+    await db('horarios_funcionamento').insert(
+      [0, 1, 2, 3, 4, 5, 6].map((dia) => ({ quadra_id: id, dia_semana: dia, ...HORARIO_PADRAO }))
+    );
+
     const quadra = await db('quadras').where({ id }).first(); // recarrega a quadra criada
+    await historicoService.registrar(db, req.usuario, 'quadra.criada', `Cadastrou a quadra ${nome} (R$ ${Number(valor_hora).toFixed(2)}/h)`);
     return res.status(201).json(quadra);
   } catch (erro) {
     return next(erro);
@@ -74,6 +83,19 @@ async function atualizar(req, res, next) {
     });
 
     const quadraAtualizada = await db('quadras').where({ id: req.params.id }).first(); // recarrega
+    const mudancas = [];
+    if (Number(quadraAtualizada.valor_hora) !== Number(quadra.valor_hora)) {
+      mudancas.push(`preco base de R$ ${Number(quadra.valor_hora).toFixed(2)} para R$ ${Number(quadraAtualizada.valor_hora).toFixed(2)}/h`);
+    }
+    if (Boolean(quadraAtualizada.ativa) !== Boolean(quadra.ativa)) {
+      mudancas.push(quadraAtualizada.ativa ? 'reativou' : 'desativou');
+    }
+    if (quadraAtualizada.nome !== quadra.nome || quadraAtualizada.tipo_esporte !== quadra.tipo_esporte || quadraAtualizada.descricao !== quadra.descricao) {
+      mudancas.push('dados');
+    }
+    if (mudancas.length) {
+      await historicoService.registrar(db, req.usuario, 'quadra.alterada', `Alterou a quadra ${quadraAtualizada.nome}: ${mudancas.join(', ')}`);
+    }
     return res.json(quadraAtualizada);
   } catch (erro) {
     return next(erro);
@@ -89,6 +111,7 @@ async function desativar(req, res, next) {
     }
 
     await db('quadras').where({ id: req.params.id }).update({ ativa: false }); // so marca como inativa
+    await historicoService.registrar(db, req.usuario, 'quadra.alterada', `Desativou a quadra ${quadra.nome}`);
     return res.status(204).send(); // 204 = sucesso sem conteudo de resposta
   } catch (erro) {
     return next(erro);

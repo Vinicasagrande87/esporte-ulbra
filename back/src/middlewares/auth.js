@@ -1,42 +1,59 @@
-// Importa a biblioteca que valida e decodifica tokens JWT
-const jwt = require('jsonwebtoken');
+// Middleware que exige um token JWT valido de um usuario da equipe que continue ativo
+const jwt = require('jsonwebtoken'); // valida e decodifica tokens JWT
+const db = require('../db');
 
-// Middleware que exige um token JWT valido para acessar a rota
-function auth(req, res, next) {
-  // Le o cabecalho "Authorization" enviado pelo cliente (formato: "Bearer <token>")
+// Le e valida o token do cabecalho "Authorization: Bearer <token>"; devolve o payload ou null
+function lerToken(req) {
   const cabecalho = req.headers.authorization;
-
-  // Se o cabecalho nao veio, bloqueia a requisicao
   if (!cabecalho) {
-    return res.status(401).json({ erro: 'Token nao informado' }); // 401 = nao autenticado
+    return null;
   }
-
-  // Separa a palavra "Bearer" do token propriamente dito
   const [, token] = cabecalho.split(' ');
-
-  // Se por algum motivo nao veio o token depois do "Bearer", bloqueia
   if (!token) {
-    return res.status(401).json({ erro: 'Token mal formatado' });
+    return null;
   }
-
   try {
-    // Verifica a assinatura do token usando o segredo do .env e decodifica o payload
-    const payload = jwt.verify(token, process.env.JWT_SECRET);
-
-    // Guarda os dados do usuario logado na requisicao, para os controllers usarem depois
-    req.usuario = {
-      id: payload.id, // id do usuario dono do token
-      role: payload.role, // papel do usuario: admin ou cliente
-      estabelecimento_id: payload.estabelecimento_id, // estabelecimento ao qual pertence
-    };
-
-    // Deixa a requisicao seguir para o proximo middleware/controller
-    return next();
+    return jwt.verify(token, process.env.JWT_SECRET);
   } catch (erro) {
-    // Token invalido, expirado ou adulterado cai aqui
-    return res.status(401).json({ erro: 'Token invalido ou expirado' });
+    return null; // token invalido, expirado ou adulterado
   }
 }
 
-// Exporta o middleware para ser usado nas rotas
+// Confere no banco que o usuario do token ainda existe e esta ativo: desativar um funcionario ou
+// trocar o papel dele vale na hora, sem esperar o token expirar
+async function carregarUsuario(payload) {
+  const usuario = await db('usuarios').where({ id: payload.id }).first();
+  if (!usuario || !usuario.ativo || !['admin', 'funcionario'].includes(usuario.role)) {
+    return null;
+  }
+  return {
+    id: usuario.id,
+    nome: usuario.nome,
+    role: usuario.role, // "admin" (acesso total) ou "funcionario" (so reservas)
+    estabelecimento_id: usuario.estabelecimento_id,
+  };
+}
+
+async function auth(req, res, next) {
+  try {
+    const payload = lerToken(req);
+    if (!payload) {
+      return res.status(401).json({ erro: 'Token nao informado, invalido ou expirado' }); // 401 = nao autenticado
+    }
+
+    const usuario = await carregarUsuario(payload);
+    if (!usuario) {
+      return res.status(401).json({ erro: 'Usuario sem acesso' });
+    }
+
+    req.usuario = usuario; // dados do usuario logado, para os controllers usarem depois
+    return next();
+  } catch (erro) {
+    return next(erro);
+  }
+}
+
+auth.lerToken = lerToken;
+auth.carregarUsuario = carregarUsuario;
+
 module.exports = auth;

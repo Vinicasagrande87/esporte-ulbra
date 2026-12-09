@@ -1,0 +1,123 @@
+<div class="reserva" [class.compacto]="compacto">
+  <div class="topo">
+    <div>
+      <strong class="cliente">{{ reserva.nome_cliente || 'Sem nome' }}</strong>
+      @if (reserva.mensalista_id) {
+        <span class="selo mensalista">Mensalista</span>
+      }
+      <span class="selo" [class]="'selo ' + reserva.status">{{ reserva.status === 'pendente' ? 'Aguardando' : reserva.status === 'confirmada' ? 'Confirmada' : 'Cancelada' }}</span>
+      @if (reserva.status !== 'cancelada') {
+        <span class="selo" [class.pago]="reserva.status_pagamento === 'pago'" [class.inativo]="reserva.status_pagamento !== 'pago'">
+          {{ reserva.status_pagamento === 'pago' ? 'Pago' + (reserva.forma_pagamento ? ' (' + reserva.forma_pagamento + ')' : '') : 'Não pago' }}
+        </span>
+      }
+    </div>
+    <span class="valor">{{ moeda(reserva.valor_cobrado) }}</span>
+  </div>
+
+  <p class="linha">
+    {{ reserva.nome_quadra }} · {{ dataCurta(reserva.data) }} · <strong>{{ reserva.hora_inicio }}–{{ reserva.hora_fim }}</strong>
+  </p>
+  <p class="linha secundaria">
+    @if (reserva.telefone_cliente) {
+      {{ telefoneBR(reserva.telefone_cliente) }}
+    }
+    @if (reserva.status === 'pendente' && reserva.valor_sinal > 0) {
+      · sinal {{ moeda(reserva.valor_sinal) }}
+    }
+    @if (reserva.motivo_cancelamento) {
+      · {{ reserva.motivo_cancelamento }}
+    }
+  </p>
+  @if (reserva.observacao && !compacto) {
+    <p class="linha secundaria">📝 {{ reserva.observacao }}</p>
+  }
+
+  @if (erro()) {
+    <p class="erro">{{ erro() }}</p>
+  }
+
+  @switch (modo()) {
+    @case ('ver') {
+      <div class="acoes">
+        @if (reserva.status === 'pendente') {
+          <ion-button size="small" color="success" (click)="confirmar()" [disabled]="trabalhando()">
+            <ion-icon slot="start" name="checkmark-outline"></ion-icon>Confirmar
+          </ion-button>
+        }
+        @if (linkWhats; as link) {
+          <ion-button size="small" fill="outline" color="success" [href]="link" target="_blank" rel="noopener">
+            <ion-icon slot="start" name="logo-whatsapp"></ion-icon>WhatsApp
+          </ion-button>
+        }
+        @if (reserva.status !== 'cancelada') {
+          <ion-button size="small" fill="outline" (click)="modo.set('pagar')">
+            <ion-icon slot="start" name="cash-outline"></ion-icon>Pagamento
+          </ion-button>
+          @if (!compacto) {
+            <ion-button size="small" fill="outline" (click)="abrirEdicao()">
+              <ion-icon slot="start" name="create-outline"></ion-icon>Editar
+            </ion-button>
+          }
+          <ion-button size="small" fill="clear" color="danger" (click)="modo.set('cancelar')">
+            {{ reserva.status === 'pendente' ? 'Recusar' : 'Cancelar' }}
+          </ion-button>
+        }
+      </div>
+    }
+
+    @case ('cancelar') {
+      <div class="formulario">
+        <label class="campo-nativo">
+          Motivo (opcional, aparece para o cliente)
+          <input [(ngModel)]="motivo" maxlength="200" placeholder="Ex: sinal não recebido, chuva..." />
+        </label>
+        <div class="acoes">
+          <ion-button size="small" color="danger" (click)="cancelar()" [disabled]="trabalhando()">
+            Confirmar {{ reserva.status === 'pendente' ? 'recusa' : 'cancelamento' }}
+          </ion-button>
+          <ion-button size="small" fill="clear" (click)="modo.set('ver')">Voltar</ion-button>
+        </div>
+      </div>
+    }
+
+    @case ('pagar') {
+      <div class="formulario">
+        @if (reserva.status_pagamento !== 'pago') {
+          <label class="campo-nativo">
+            Forma de pagamento
+            <select [(ngModel)]="formaPagamento">
+              <option value="pix">Pix</option>
+              <option value="dinheiro">Dinheiro</option>
+              <option value="cartao">Cartão</option>
+            </select>
+          </label>
+          <div class="acoes">
+            <ion-button size="small" color="success" (click)="pagar(true)" [disabled]="trabalhando()">Marcar como pago</ion-button>
+            <ion-button size="small" fill="clear" (click)="modo.set('ver')">Voltar</ion-button>
+          </div>
+        } @else {
+          <div class="acoes">
+            <ion-button size="small" fill="outline" color="warning" (click)="pagar(false)" [disabled]="trabalhando()">Voltar para "não pago"</ion-button>
+            <ion-button size="small" fill="clear" (click)="modo.set('ver')">Voltar</ion-button>
+          </div>
+        }
+      </div>
+    }
+
+    @case ('editar') {
+      <div class="formulario grade">
+        <label class="campo-nativo">Data <input type="date" [(ngModel)]="edicao.data" /></label>
+        <label class="campo-nativo">Início <input type="time" step="1800" [(ngModel)]="edicao.hora_inicio" /></label>
+        <label class="campo-nativo">Fim <input type="time" step="1800" [(ngModel)]="edicao.hora_fim" /></label>
+        <label class="campo-nativo">Valor (R$) <input type="number" min="0" step="0.01" [(ngModel)]="edicao.valor_cobrado" /></label>
+        <label class="campo-nativo largo">Observação interna <input [(ngModel)]="edicao.observacao" maxlength="500" /></label>
+      </div>
+      <p class="secundaria pequena">Se mudar o horário e não mexer no valor, o valor é recalculado pela tabela de preços.</p>
+      <div class="acoes">
+        <ion-button size="small" (click)="salvarEdicao()" [disabled]="trabalhando()">Salvar</ion-button>
+        <ion-button size="small" fill="clear" (click)="modo.set('ver')">Voltar</ion-button>
+      </div>
+    }
+  }
+</div>

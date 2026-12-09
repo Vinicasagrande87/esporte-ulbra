@@ -49,11 +49,31 @@ function validarData(data, campo = 'data') {
   }
 }
 
-// Valida que a hora esta no formato HH:MM (com zero a esquerda), para a comparacao como texto funcionar
-function validarHora(hora, campo = 'hora') {
+// Valida que a hora esta no formato HH:MM (com zero a esquerda), para a comparacao como texto funcionar.
+// permitirMeiaNoite aceita "24:00", usado como horario de FIM (fecha/termina a meia-noite).
+function validarHora(hora, campo = 'hora', { permitirMeiaNoite = false } = {}) {
+  if (permitirMeiaNoite && hora === '24:00') {
+    return;
+  }
   if (typeof hora !== 'string' || !REGEX_HORA.test(hora)) {
     throw new AppError(`${campo} deve estar no formato HH:MM`, 400);
   }
 }
 
-module.exports = { hoje, horaAgora, validarData, validarHora };
+// "HH:MM" -> minutos desde a meia-noite ("24:00" -> 1440)
+function paraMinutos(hora) {
+  const [h, m] = hora.split(':').map(Number);
+  return h * 60 + m;
+}
+
+// minutos desde a meia-noite -> "HH:MM"
+function deMinutos(minutos) {
+  return `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`;
+}
+
+// Dia da semana (0 = domingo ... 6 = sabado) de uma data "YYYY-MM-DD", sem depender do fuso do servidor
+function diaDaSemana(data) {
+  return new Date(`${data}T00:00:00Z`).getUTCDay();
+}
+
+module.exports = { hoje, horaAgora, validarData, validarHora, paraMinutos, deMinutos, diaDaSemana };

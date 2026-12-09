@@ -1,0 +1,178 @@
+$dourado: #e2b67a;
+
+.navegacao {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.dia-atual {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 150px;
+
+  strong {
+    font-size: 1.05rem;
+    text-transform: capitalize;
+  }
+
+  input {
+    background: transparent;
+    border: none;
+    color: var(--ion-color-medium);
+    font-size: 0.8rem;
+    color-scheme: dark;
+  }
+}
+
+.legenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 0.8rem;
+  color: var(--ion-color-medium);
+  margin-bottom: 12px;
+
+  .cor {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    vertical-align: middle;
+    margin-right: 4px;
+
+    &.livre {
+      border: 1px dashed rgba(226, 182, 122, 0.5);
+    }
+
+    &.pendente {
+      background: rgba(var(--ion-color-warning-rgb), 0.55);
+    }
+
+    &.confirmada {
+      background: rgba(var(--ion-color-success-rgb), 0.5);
+    }
+
+    &.mensalista {
+      background: rgba(226, 182, 122, 0.6);
+    }
+  }
+}
+
+.grade-externa {
+  overflow-x: auto;
+  border-radius: 12px;
+  border: 1px solid rgba(226, 182, 122, 0.25);
+
+  &.carregando {
+    opacity: 0.6;
+  }
+}
+
+.grade {
+  border-collapse: separate;
+  border-spacing: 0;
+  min-width: 100%;
+  font-size: 0.82rem;
+
+  th {
+    position: sticky;
+    top: 0;
+    background: #053830;
+    padding: 8px;
+    min-width: 130px;
+    text-align: left;
+    font-weight: 600;
+    border-bottom: 1px solid rgba(226, 182, 122, 0.3);
+
+    .fechado {
+      display: block;
+      font-weight: 400;
+      color: #ffb4b4;
+    }
+  }
+
+  .col-hora {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    min-width: 56px;
+    background: #053830;
+    color: var(--ion-color-medium);
+    font-variant-numeric: tabular-nums;
+    padding: 0 8px;
+  }
+
+  td {
+    height: 46px;
+    border-bottom: 1px solid rgba(226, 182, 122, 0.1);
+    border-left: 1px solid rgba(226, 182, 122, 0.1);
+  }
+}
+
+.celula {
+  padding: 4px 8px;
+  cursor: pointer;
+  vertical-align: top;
+
+  .nome {
+    display: block;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 160px;
+  }
+
+  .detalhe {
+    font-size: 0.75rem;
+    color: var(--ion-color-medium);
+  }
+
+  &.livre {
+    .detalhe {
+      opacity: 0;
+    }
+
+    &:hover {
+      background: rgba(226, 182, 122, 0.1);
+
+      .detalhe {
+        opacity: 1;
+      }
+    }
+
+    &.passado {
+      opacity: 0.4;
+    }
+  }
+
+  &.indisponivel {
+    background: repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.15) 0 6px, transparent 6px 12px);
+    cursor: default;
+  }
+
+  &.pendente {
+    background: rgba(var(--ion-color-warning-rgb), 0.3);
+  }
+
+  &.confirmada {
+    background: rgba(var(--ion-color-success-rgb), 0.28);
+  }
+
+  &.mensalista {
+    background: rgba(226, 182, 122, 0.35);
+  }
+
+  &.ocupada .detalhe {
+    color: #fff;
+    opacity: 0.85;
+  }
+
+  &.continuacao {
+    border-top-color: transparent;
+  }
+}

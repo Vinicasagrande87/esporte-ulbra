@@ -396,27 +396,6 @@ a:focus-visible {
   }
 }
 
-// ---------------------------------------------------------------- 5. RODAPE
-.rodape {
-  position: relative;
-  z-index: 1;
-  margin-top: 24px;
-  text-align: center;
-
-  a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px; // area de toque, mesmo com texto pequeno
-    padding: 0 12px;
-    font-size: 12px;
-    color: $texto-secundario;
-    text-decoration: none;
-
-    &:hover {
-      text-decoration: underline;
-    }
-  }
-}
 
 // ---------------------------------------------------------------- DESKTOP
 // Em telas largas, a coluna cresce um pouco e o trilho vira grade (sem precisar rolar de lado)
@@ -426,14 +405,27 @@ a:focus-visible {
     max-width: 720px;
   }
 
-  // A foto acompanha a coluna em vez de esticar na largura da tela: esticada ate ~1900px ela
-  // era ampliada e cortada pelo object-fit e virava um close gigante
+  // A foto acompanha a coluna em vez de esticar na largura da tela, e fica a direita no formato
+  // dela (em pe, 3:4): esticada na largura toda ela era ampliada, cortada e virava um close gigante
   .hero {
     max-width: 720px;
     height: 400px;
     margin: 24px auto 0;
     border-radius: 24px;
     border: 1px solid rgba(226, 182, 122, 0.35);
+    background: $verde-base;
+  }
+
+  .hero-foto {
+    left: auto;
+    width: 300px; // 300 x 400 = 3:4, o formato das fotos
+    object-position: center;
+  }
+
+  // Funde a borda esquerda da foto no verde, onde fica o texto
+  .hero-degrade {
+    background: linear-gradient(90deg, $verde-base 0%, $verde-base 52%, rgba(10, 90, 78, 0) 72%),
+      linear-gradient(180deg, rgba(5, 56, 48, 0.45) 0%, rgba(5, 56, 48, 0) 30%);
   }
 
   .hero-conteudo {
@@ -453,8 +445,10 @@ a:focus-visible {
     overflow: visible;
   }
 
+  // No desktop os cartoes ficam mais largos: mantem o formato 3:4 das fotos para nao cortar
   .cartao-esporte {
-    height: 196px;
+    height: auto;
+    aspect-ratio: 3 / 4;
   }
 
   .blob-direita {

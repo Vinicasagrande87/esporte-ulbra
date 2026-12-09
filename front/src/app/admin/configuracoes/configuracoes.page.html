@@ -1,0 +1,51 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start"><ion-menu-button></ion-menu-button></ion-buttons>
+    <ion-title>Configurações</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <div class="conteudo">
+    <div class="cartao">
+      <h2>Sinal e pagamento</h2>
+      <div class="grade-formulario">
+        <label class="campo-nativo">
+          Sinal antecipado (% do valor da reserva)
+          <input type="number" min="0" max="100" step="1" [(ngModel)]="config.percentual_sinal" />
+        </label>
+        <label class="campo-nativo">
+          Chave Pix (aparece para o cliente, com botão copiar)
+          <input [(ngModel)]="config.chave_pix" placeholder="CNPJ, email, telefone ou chave aleatória" />
+        </label>
+      </div>
+      <p class="explicacao">0% = sem sinal. O novo percentual vale só para os próximos pedidos.</p>
+    </div>
+
+    <div class="cartao">
+      <h2>WhatsApp do complexo</h2>
+      <label class="campo-nativo">
+        Número com DDD (o cliente envia o comprovante para ele)
+        <input type="tel" [(ngModel)]="config.whatsapp" placeholder="(51) 99999-9999" />
+      </label>
+      <p class="explicacao">Sem número, o botão "Enviar comprovante pelo WhatsApp" não aparece para o cliente.</p>
+    </div>
+
+    <div class="cartao">
+      <h2>Pedidos não confirmados</h2>
+      <label class="campo-nativo">
+        Cancelar sozinho o pedido do site que não for confirmado em (horas)
+        <input type="number" min="0" max="720" step="1" [(ngModel)]="config.horas_expiracao_pendente" />
+      </label>
+      <p class="explicacao">Libera o horário de quem pediu e não pagou o sinal. 0 = nunca cancelar sozinho.</p>
+    </div>
+
+    @if (mensagem()) {
+      <p class="sucesso">{{ mensagem() }}</p>
+    }
+    @if (erro()) {
+      <p class="erro">{{ erro() }}</p>
+    }
+    <ion-button expand="block" (click)="salvar()">Salvar configurações</ion-button>
+  </div>
+</ion-content>

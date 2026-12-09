@@ -10,7 +10,6 @@ beforeAll(async () => {
 beforeEach(async () => {
   await limparBanco();
   await criarEstabelecimento();
-  await db('funcionarios').del(); // limparBanco (setup.js) nao conhece essa tabela nova, limpa aqui
 });
 
 afterAll(async () => {
@@ -32,9 +31,9 @@ describe('POST /api/funcionarios', () => {
     expect(resposta.body.ativo).toBeTruthy();
   });
 
-  it('cliente comum nao pode cadastrar funcionario', async () => {
-    const cliente = await criarUsuario({ role: 'cliente' });
-    const token = gerarTokenTeste(cliente);
+  it('funcionario (nao admin) nao pode cadastrar funcionario', async () => {
+    const funcionario = await criarUsuario({ role: 'funcionario' });
+    const token = gerarTokenTeste(funcionario);
 
     const resposta = await request(app)
       .post('/api/funcionarios')

@@ -9,24 +9,142 @@
 
 <ion-content>
   @if (quadra(); as q) {
-    <div class="banner">
-      <app-foto-esporte [tipo]="q.tipo_esporte"></app-foto-esporte>
-    </div>
-
-    <div class="ion-padding">
-      <div class="cabecalho-quadra">
-        <div>
+    <div class="pagina">
+      <!-- Cabecalho: foto + nome + preco -->
+      <section class="cabecalho">
+        <div class="foto">
+          <app-foto-esporte [tipo]="q.tipo_esporte"></app-foto-esporte>
+        </div>
+        <div class="info">
+          <p class="esporte">{{ q.tipo_esporte }}</p>
           <h1>{{ q.nome }}</h1>
-          <p class="tipo">{{ q.tipo_esporte }}</p>
-          <p class="valor">R$ {{ q.valor_hora }} / hora</p>
+          <p class="preco">a partir de <strong>{{ moeda(menorValor()) }}</strong> / hora</p>
           @if (q.descricao) {
             <p class="descricao">{{ q.descricao }}</p>
           }
         </div>
-      </div>
+      </section>
 
-      <h2 class="titulo-agenda">Disponibilidade</h2>
-      <app-calendario-disponibilidade [quadras]="[q]"></app-calendario-disponibilidade>
+      <!-- 1. Dia -->
+      <section class="etapa">
+        <h2><span class="numero">1</span> Escolha o dia</h2>
+        <div class="faixa-dias">
+          @for (dia of dias; track dia) {
+            @let r = rotuloDia(dia);
+            <button type="button" class="dia" [class.ativo]="dia === dataSelecionada()" (click)="escolherDia(dia)">
+              <span class="dia-semana">{{ r.semana }}</span>
+              <span class="dia-numero">{{ r.dia }}</span>
+              <span class="dia-mes">/{{ r.mes }}</span>
+            </button>
+          }
+        </div>
+        <label class="outra-data">
+          Outra data:
+          <input type="date" [min]="hoje" [value]="dataSelecionada()" (change)="escolherDia($any($event.target).value)" />
+        </label>
+      </section>
+
+      <!-- 2. Horarios -->
+      <section class="etapa">
+        <h2><span class="numero">2</span> Escolha o horário <small>{{ dataCurta(dataSelecionada()) }}</small></h2>
+
+        @if (carregando()) {
+          <ion-spinner name="crescent"></ion-spinner>
+        } @else if (erroAgenda()) {
+          <p class="aviso erro">{{ erroAgenda() }}</p>
+        } @else if (disponibilidade()) {
+          @let disp = disponibilidade()!;
+          @if (!disp.aberto) {
+            <p class="aviso">Fechado neste dia{{ disp.motivo ? ' — ' + disp.motivo : '' }}. Escolha outra data.</p>
+          } @else if (slotsVisiveis().length === 0) {
+            <p class="aviso">Não há mais horários hoje. Escolha outra data.</p>
+          } @else {
+            <p class="dica">Toque nos horários livres. Para mais de 1 hora, escolha horários seguidos.</p>
+            <div class="grade-horarios">
+              @for (slot of slotsVisiveis(); track slot.hora_inicio; let i = $index) {
+                <button
+                  type="button"
+                  class="horario"
+                  [class.livre]="slot.livre"
+                  [class.ocupado]="!slot.livre"
+                  [class.selecionado]="estaSelecionado(i)"
+                  [disabled]="!slot.livre"
+                  (click)="alternarSlot(i)"
+                >
+                  <span class="hora">{{ slot.hora_inicio }} – {{ slot.hora_fim }}</span>
+                  <span class="valor">{{ slot.livre ? moeda(slot.valor) : (slot.status === 'pendente' ? 'Reservado' : 'Ocupado') }}</span>
+                </button>
+              }
+            </div>
+            <div class="legenda">
+              <span><i class="cor livre"></i> Livre</span>
+              <span><i class="cor selecionado"></i> Sua escolha</span>
+              <span><i class="cor ocupado"></i> Ocupado</span>
+            </div>
+          }
+        }
+      </section>
+
+      <!-- 3. Dados do cliente -->
+      @if (preenchendoDados() && resumo(); as r) {
+        <section class="etapa" id="dados-cliente">
+          <h2><span class="numero">3</span> Seus dados</h2>
+          <div class="cartao-resumo">
+            <p><strong>{{ q.nome }}</strong></p>
+            <p>{{ dataCurta(dataSelecionada()) }} · {{ r.horaInicio }} às {{ r.horaFim }} ({{ r.horas }}h)</p>
+            <p class="total">Total: {{ moeda(r.total) }}</p>
+            @if (r.sinal > 0) {
+              <p class="sinal">Sinal para confirmar: <strong>{{ moeda(r.sinal) }}</strong> (via Pix, na próxima tela)</p>
+            }
+          </div>
+
+          <ion-list class="formulario">
+            <ion-item>
+              <ion-input label="Nome completo" labelPlacement="stacked" [(ngModel)]="nome" autocomplete="name" placeholder="Ex: Maria da Silva"></ion-input>
+            </ion-item>
+            @if (nome && !nomeValido) {
+              <p class="ajuda">Informe nome e sobrenome.</p>
+            }
+            <ion-item>
+              <ion-input
+                label="Telefone (WhatsApp)"
+                labelPlacement="stacked"
+                type="tel"
+                inputmode="tel"
+                autocomplete="tel"
+                placeholder="(51) 99999-9999"
+                [ngModel]="telefone"
+                (ngModelChange)="aoDigitarTelefone($event)"
+              ></ion-input>
+            </ion-item>
+            @if (telefone && !telefoneValido) {
+              <p class="ajuda">Informe o telefone com DDD.</p>
+            }
+          </ion-list>
+
+          @if (erroEnvio()) {
+            <p class="aviso erro">{{ erroEnvio() }}</p>
+          }
+
+          <ion-button expand="block" (click)="enviar()" [disabled]="enviando() || !nomeValido || !telefoneValido">
+            {{ enviando() ? 'Enviando...' : 'Pedir reserva' }}
+          </ion-button>
+          <p class="dica centro">A reserva fica <strong>aguardando confirmação</strong> do complexo. Você acompanha tudo pelo link da próxima tela.</p>
+        </section>
+      }
     </div>
+
+    <!-- Barra fixa com o resumo da escolha -->
+    @if (resumo() && !preenchendoDados()) {
+      <div class="barra-resumo" slot="fixed">
+        <div>
+          <strong>{{ resumo()!.horaInicio }} – {{ resumo()!.horaFim }}</strong>
+          <span>{{ resumo()!.horas }}h · {{ moeda(resumo()!.total) }}</span>
+        </div>
+        <ion-button (click)="continuar()">Continuar</ion-button>
+      </div>
+    }
+  } @else {
+    <div class="pagina"><ion-spinner name="crescent"></ion-spinner></div>
   }
 </ion-content>

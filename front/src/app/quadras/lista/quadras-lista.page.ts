@@ -7,6 +7,7 @@ import { IonicModule } from '@ionic/angular';
 import { QuadraService } from '../../core/services/quadra.service';
 import { Quadra } from '../../core/models/quadra.model';
 import { FotoEsporteComponent } from '../../shared/foto-esporte/foto-esporte.component';
+import { moeda } from '../../shared/formatos';
 
 @Component({
   selector: 'app-quadras-lista',
@@ -17,6 +18,7 @@ import { FotoEsporteComponent } from '../../shared/foto-esporte/foto-esporte.com
 })
 export class QuadrasListaPage implements OnInit {
   quadras = signal<Quadra[]>([]);
+  moeda = moeda;
 
   constructor(private quadraService: QuadraService) {}
 

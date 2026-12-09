@@ -1,5 +1,6 @@
 // Carrega as variaveis de ambiente do arquivo .env para process.env
 require('dotenv').config();
+const path = require('path'); // caminhos absolutos: na Vercel o diretorio atual nao e garantido
 
 // Arquivo de configuracao do Knex: define como conectar ao banco em cada ambiente
 // Trocar de SQLite para Postgres/MySQL em producao exige so mudar o bloco "production" abaixo
@@ -12,10 +13,10 @@ module.exports = {
     },
     useNullAsDefault: true, // exigido pelo client sqlite no knex
     migrations: {
-      directory: './migrations', // pasta onde ficam os arquivos de migration
+      directory: path.join(__dirname, 'migrations'), // pasta onde ficam os arquivos de migration
     },
     seeds: {
-      directory: './seeds', // pasta onde ficam os arquivos de seed (dados iniciais)
+      directory: path.join(__dirname, 'seeds'), // pasta onde ficam os arquivos de seed (dados iniciais)
     },
   },
 
@@ -27,10 +28,10 @@ module.exports = {
     },
     useNullAsDefault: true,
     migrations: {
-      directory: './migrations',
+      directory: path.join(__dirname, 'migrations'),
     },
     seeds: {
-      directory: './seeds',
+      directory: path.join(__dirname, 'seeds'),
     },
   },
 
@@ -50,10 +51,10 @@ module.exports = {
         },
     pool: { min: 0, max: 2 }, // poucas conexoes: cada invocacao serverless da Vercel abre sua propria pool
     migrations: {
-      directory: './migrations',
+      directory: path.join(__dirname, 'migrations'),
     },
     seeds: {
-      directory: './seeds',
+      directory: path.join(__dirname, 'seeds'),
     },
   },
 };

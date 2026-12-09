@@ -1,0 +1,40 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start"><ion-menu-button></ion-menu-button></ion-buttons>
+    <ion-title>Histórico de alterações</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <div class="conteudo">
+    <div class="grade-formulario">
+      <label class="campo-nativo">
+        Buscar (nome, cliente, quadra...)
+        <input [(ngModel)]="busca" (keyup.enter)="buscar()" placeholder="Ex: Maria, preço, cancelou" />
+      </label>
+    </div>
+    <ion-button size="small" (click)="buscar()">Buscar</ion-button>
+
+    <div class="rolagem-horizontal">
+      <table class="tabela">
+        <thead>
+          <tr><th>Quando</th><th>Quem</th><th>O que aconteceu</th></tr>
+        </thead>
+        <tbody>
+          @for (r of registros(); track r.id) {
+            <tr>
+              <td style="white-space: nowrap">{{ quando(r) }}</td>
+              <td>{{ r.usuario_nome || 'Site / sistema' }}</td>
+              <td>{{ r.descricao }}</td>
+            </tr>
+          } @empty {
+            <tr><td colspan="3" class="vazio">Nada registrado ainda.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (temMais()) {
+      <ion-button fill="clear" expand="block" (click)="maisAntigos()">Ver mais antigos</ion-button>
+    }
+  </div>
+</ion-content>

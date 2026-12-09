@@ -4,14 +4,10 @@ const relatorioController = require('../controllers/relatorioController'); // lo
 const auth = require('../middlewares/auth'); // exige token valido
 const isAdmin = require('../middlewares/isAdmin'); // exige papel admin
 
-const router = express.Router(); // roteador isolado deste recurso
+const router = express.Router();
 
-router.use(auth, isAdmin); // toda rota de relatorio exige login E ser admin
+router.use(auth, isAdmin);
 
-router.get('/faturamento', relatorioController.faturamento); // total faturado por quadra no periodo
-router.get('/ocupacao', relatorioController.ocupacao); // total de reservas por quadra no periodo
-router.get('/manutencoes', relatorioController.gastoManutencao); // total gasto com manutencao por quadra
-router.get('/gastos-operacionais', relatorioController.gastoOperacional); // total de despesas por categoria
-router.get('/resumo-financeiro', relatorioController.resumoFinanceiro); // faturamento x gastos x lucro do periodo
+router.get('/completo', relatorioController.completo); // periodo + relatorios escolhidos (para o PDF)
 
-module.exports = router; // exporta o roteador
+module.exports = router;

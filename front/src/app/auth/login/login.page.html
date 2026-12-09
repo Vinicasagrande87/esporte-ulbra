@@ -1,21 +1,21 @@
 <ion-content class="ion-padding">
   <div class="tela-login">
-    <h1>Complexo Esportivo</h1>
-    <p>Entre para ver a agenda e fazer suas reservas.</p>
+    <app-logo-ulbra class="logo"></app-logo-ulbra>
+    <h1>Área da equipe</h1>
+    <p class="subtitulo">Acesso restrito à coordenação e aos funcionários do complexo.</p>
 
-    <!-- ngSubmit dispara o metodo entrar() quando o usuario aperta o botao ou tecla Enter -->
     <form [formGroup]="formulario" (ngSubmit)="entrar()">
-      <ion-item>
-        <ion-label position="floating">Email</ion-label>
-        <ion-input type="email" formControlName="email" autocomplete="email"></ion-input>
-      </ion-item>
+      <ion-list>
+        <ion-item>
+          <ion-input label="Email" labelPlacement="stacked" type="email" formControlName="email" autocomplete="username"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-input label="Senha" labelPlacement="stacked" type="password" formControlName="senha" autocomplete="current-password">
+            <ion-input-password-toggle slot="end"></ion-input-password-toggle>
+          </ion-input>
+        </ion-item>
+      </ion-list>
 
-      <ion-item>
-        <ion-label position="floating">Senha</ion-label>
-        <ion-input type="password" formControlName="senha" autocomplete="current-password"></ion-input>
-      </ion-item>
-
-      <!-- Mensagem de erro devolvida pela API (credenciais invalidas) -->
       <p class="mensagem-erro" *ngIf="erro()">{{ erro() }}</p>
 
       <ion-button expand="block" type="submit" [disabled]="carregando()" class="ion-margin-top">
@@ -23,8 +23,6 @@
       </ion-button>
     </form>
 
-    <p class="link-cadastro">
-      Ainda nao tem conta? <a routerLink="/registrar" [queryParams]="returnUrl ? { returnUrl } : {}">Cadastre-se</a>
-    </p>
+    <p class="voltar-site"><a href="/">← Voltar ao site</a></p>
   </div>
 </ion-content>

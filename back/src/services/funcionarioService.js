@@ -2,17 +2,16 @@
 // do mes atual pra cada funcionario ativo, sem precisar lancar na mao. E chamada sempre que o admin
 // abre a lista de despesas/relatorios (nao depende de nenhum agendador externo).
 const db = require('../db');
+const dataHora = require('../utils/dataHora');
 
-// Devolve o primeiro e o ultimo dia do mes atual, no formato usado pelas colunas "data" (YYYY-MM-DD)
+// Devolve o primeiro e o ultimo dia do mes atual (em Brasilia), no formato das colunas "data" (YYYY-MM-DD)
 function limitesDoMesAtual() {
-  const hoje = new Date();
-  const ano = hoje.getFullYear();
-  const mes = hoje.getMonth(); // 0-indexado
+  const [ano, mes] = dataHora.hoje().split('-').map(Number); // mes 1-indexado
   const doisDigitos = (numero) => String(numero).padStart(2, '0');
 
-  const primeiroDia = `${ano}-${doisDigitos(mes + 1)}-01`;
-  const ultimoDiaNumero = new Date(ano, mes + 1, 0).getDate(); // dia 0 do mes seguinte = ultimo dia deste mes
-  const ultimoDia = `${ano}-${doisDigitos(mes + 1)}-${doisDigitos(ultimoDiaNumero)}`;
+  const primeiroDia = `${ano}-${doisDigitos(mes)}-01`;
+  const ultimoDiaNumero = new Date(Date.UTC(ano, mes, 0)).getUTCDate(); // dia 0 do mes seguinte = ultimo dia deste mes
+  const ultimoDia = `${ano}-${doisDigitos(mes)}-${doisDigitos(ultimoDiaNumero)}`;
 
   return { primeiroDia, ultimoDia };
 }

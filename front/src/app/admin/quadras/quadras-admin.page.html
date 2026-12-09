@@ -1,0 +1,150 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start"><ion-menu-button></ion-menu-button></ion-buttons>
+    <ion-title>Quadras, preços e horários</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <div class="conteudo layout">
+    <!-- Lista de quadras -->
+    <aside class="lista-quadras">
+      @for (q of quadras(); track q.id) {
+        <button type="button" class="item-quadra" [class.ativo]="selecionada()?.id === q.id" (click)="selecionar(q)">
+          <strong>{{ q.nome }}</strong>
+          <span>{{ moeda(q.valor_hora) }}/h · {{ q.ativa ? 'ativa' : 'inativa' }}</span>
+        </button>
+      }
+      <ion-button expand="block" fill="outline" size="small" (click)="novaQuadra()"><ion-icon slot="start" name="add-outline"></ion-icon>Nova quadra</ion-button>
+    </aside>
+
+    <section class="editor">
+      @if (mensagem()) {
+        <p class="sucesso">{{ mensagem() }}</p>
+      }
+      @if (erro()) {
+        <p class="erro">{{ erro() }}</p>
+      }
+
+      @if (selecionada() || !dados.id) {
+        @if (dados.id) {
+          <ion-segment [value]="aba()" (ionChange)="aba.set($any($event.detail.value))">
+            <ion-segment-button value="dados">Dados e preço</ion-segment-button>
+            <ion-segment-button value="horarios">Horários</ion-segment-button>
+            <ion-segment-button value="precos">Preços por horário</ion-segment-button>
+          </ion-segment>
+        } @else {
+          <h2>Nova quadra</h2>
+        }
+
+        @switch (dados.id ? aba() : 'dados') {
+          <!-- Dados -->
+          @case ('dados') {
+            <div class="cartao">
+              <div class="grade-formulario">
+                <label class="campo-nativo">Nome <input [(ngModel)]="dados.nome" placeholder="Quadra de Futsal 1" /></label>
+                <label class="campo-nativo">Esporte <input [(ngModel)]="dados.tipo_esporte" placeholder="futsal, volei, tenis..." /></label>
+                <label class="campo-nativo">Preço base por hora (R$) <input type="number" min="0" step="0.01" [(ngModel)]="dados.valor_hora" /></label>
+              </div>
+              <label class="campo-nativo">Descrição (aparece no site) <textarea rows="2" [(ngModel)]="dados.descricao"></textarea></label>
+              <p class="explicacao">O preço base vale em todos os horários sem faixa de preço. Mudar o preço não altera reservas já feitas.</p>
+              <div class="linha-acoes">
+                <ion-button (click)="salvarDados()">{{ dados.id ? 'Salvar' : 'Cadastrar quadra' }}</ion-button>
+                @if (selecionada(); as q) {
+                  <ion-button fill="outline" [color]="q.ativa ? 'danger' : 'success'" (click)="alternarAtiva()">
+                    {{ q.ativa ? 'Desativar quadra' : 'Reativar quadra' }}
+                  </ion-button>
+                }
+              </div>
+            </div>
+          }
+
+          <!-- Horarios -->
+          @case ('horarios') {
+            <div class="cartao">
+              <p class="explicacao">Horário em que a quadra aceita reservas em cada dia da semana. Para feriados e datas especiais, use a tela "Feriados e datas especiais".</p>
+              <table class="tabela">
+                <thead>
+                  <tr><th>Dia</th><th>Aberto?</th><th>Abre</th><th>Fecha</th></tr>
+                </thead>
+                <tbody>
+                  @for (dia of semana(); track dia.dia_semana) {
+                    <tr>
+                      <td>{{ diasSemana[dia.dia_semana] }}</td>
+                      <td><ion-toggle [(ngModel)]="dia.aberto" aria-label="Aberto"></ion-toggle></td>
+                      <td>
+                        <select class="select-hora" [(ngModel)]="dia.hora_abertura" [disabled]="!dia.aberto">
+                          @for (h of horarios; track h) { <option [value]="h">{{ h }}</option> }
+                        </select>
+                      </td>
+                      <td>
+                        <select class="select-hora" [(ngModel)]="dia.hora_fechamento" [disabled]="!dia.aberto">
+                          @for (h of horarios; track h) { <option [value]="h">{{ h }}</option> }
+                        </select>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+              <ion-button fill="clear" size="small" (click)="copiarSegundaParaSemana()">Copiar segunda para terça–sexta</ion-button>
+              <ion-item lines="none">
+                <ion-checkbox [(ngModel)]="aplicarHorarioTodas" labelPlacement="end">Aplicar este horário em todas as quadras</ion-checkbox>
+              </ion-item>
+              <ion-button (click)="salvarHorarios()">Salvar horários</ion-button>
+            </div>
+          }
+
+          <!-- Precos -->
+          @case ('precos') {
+            <div class="cartao">
+              <p class="explicacao">
+                Preço base: <strong>{{ moeda(dados.valor_hora) }}/h</strong>. Crie faixas para cobrar diferente em certos dias e horários
+                (ex: segunda a sexta, 18h–23h, R$ 130/h). Reservas já feitas mantêm o valor de quando foram criadas.
+              </p>
+
+              <table class="tabela">
+                <thead>
+                  <tr><th>Dia</th><th>Horário</th><th>Valor/h</th><th></th></tr>
+                </thead>
+                <tbody>
+                  @for (f of faixas(); track f.id) {
+                    <tr>
+                      <td>{{ diasSemana[f.dia_semana] }}</td>
+                      <td>{{ f.hora_inicio }}–{{ f.hora_fim }}</td>
+                      <td>{{ moeda(f.valor_hora) }}</td>
+                      <td><ion-button fill="clear" color="danger" size="small" (click)="removerFaixa(f)"><ion-icon slot="icon-only" name="trash-outline"></ion-icon></ion-button></td>
+                    </tr>
+                  } @empty {
+                    <tr><td colspan="4" class="vazio">Sem faixas: vale o preço base em todos os horários.</td></tr>
+                  }
+                </tbody>
+              </table>
+
+              <h3>Nova faixa de preço</h3>
+              <div class="dias-faixa">
+                @for (nome of diasSemana; track nome; let d = $index) {
+                  <button type="button" [class.marcado]="novaFaixa.dias.includes(d)" (click)="alternarDiaFaixa(d)">{{ nome.slice(0, 3) }}</button>
+                }
+              </div>
+              <div class="grade-formulario">
+                <label class="campo-nativo">
+                  Das
+                  <select [(ngModel)]="novaFaixa.horaInicio">@for (h of horarios; track h) { <option [value]="h">{{ h }}</option> }</select>
+                </label>
+                <label class="campo-nativo">
+                  Até
+                  <select [(ngModel)]="novaFaixa.horaFim">@for (h of horarios; track h) { <option [value]="h">{{ h }}</option> }</select>
+                </label>
+                <label class="campo-nativo">Valor por hora (R$) <input type="number" min="0" step="0.01" [(ngModel)]="novaFaixa.valor" /></label>
+              </div>
+              <ion-item lines="none">
+                <ion-checkbox [(ngModel)]="novaFaixa.todas" labelPlacement="end">Criar em todas as quadras</ion-checkbox>
+              </ion-item>
+              <ion-button (click)="criarFaixa()" [disabled]="novaFaixa.valor === null || novaFaixa.dias.length === 0">Adicionar faixa</ion-button>
+            </div>
+          }
+        }
+      }
+    </section>
+  </div>
+</ion-content>

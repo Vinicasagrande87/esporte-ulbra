@@ -1,0 +1,61 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start"><ion-menu-button></ion-menu-button></ion-buttons>
+    <ion-title>Painel</ion-title>
+    <ion-buttons slot="end">
+      <ion-button (click)="carregar()"><ion-icon slot="icon-only" name="refresh-outline"></ion-icon></ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <ion-refresher slot="fixed" (ionRefresh)="carregar($event)"><ion-refresher-content></ion-refresher-content></ion-refresher>
+
+  <div class="conteudo">
+    <h1>Olá, {{ usuario()?.nome?.split(' ')?.[0] }}!</h1>
+    @if (erro()) {
+      <p class="erro">{{ erro() }}</p>
+    }
+
+    @if (painel(); as p) {
+      <!-- Numeros do mes (so admin) -->
+      @if (p.mes; as m) {
+        <div class="titulo-secao">
+          <h2>Resumo de {{ mesPorExtenso(p.hoje.slice(0, 7)) }}</h2>
+          <ion-button size="small" fill="clear" routerLink="/admin/relatorios">Relatórios em PDF →</ion-button>
+        </div>
+        <div class="numeros">
+          <div class="numero destaque"><span>Faturamento (confirmadas)</span><strong>{{ moeda(m.faturamento) }}</strong></div>
+          <div class="numero"><span>Já recebido</span><strong>{{ moeda(m.recebido) }}</strong></div>
+          <div class="numero"><span>A receber</span><strong>{{ moeda(m.a_receber) }}</strong></div>
+          <div class="numero negativo"><span>Gastos (contas, profissionais, manutenção)</span><strong>{{ moeda(m.gastos) }}</strong></div>
+          <div class="numero" [class.positivo]="m.lucro >= 0" [class.negativo]="m.lucro < 0"><span>Lucro</span><strong>{{ moeda(m.lucro) }}</strong></div>
+        </div>
+      }
+
+      <!-- Pendentes -->
+      <div class="titulo-secao">
+        <h2>Aguardando confirmação ({{ p.pendentes.length }})</h2>
+      </div>
+      <p class="explicacao">Pedidos feitos pelo site. Confirme depois de receber o sinal, ou recuse para liberar o horário.</p>
+      @for (reserva of p.pendentes; track reserva.id) {
+        <app-reserva-acoes [reserva]="reserva" [compacto]="true" (alterou)="carregar()" class="item"></app-reserva-acoes>
+      } @empty {
+        <p class="vazio">Nenhum pedido aguardando. 👍</p>
+      }
+
+      <!-- Hoje -->
+      <div class="titulo-secao">
+        <h2>Reservas de hoje — {{ dataCurta(p.hoje) }} ({{ p.reservas_hoje.length }})</h2>
+        <ion-button size="small" fill="clear" routerLink="/admin/agenda">Abrir agenda →</ion-button>
+      </div>
+      @for (reserva of p.reservas_hoje; track reserva.id) {
+        <app-reserva-acoes [reserva]="reserva" [compacto]="true" (alterou)="carregar()" class="item"></app-reserva-acoes>
+      } @empty {
+        <p class="vazio">Nenhuma reserva para hoje.</p>
+      }
+    } @else if (!erro()) {
+      <ion-spinner name="crescent"></ion-spinner>
+    }
+  </div>
+</ion-content>

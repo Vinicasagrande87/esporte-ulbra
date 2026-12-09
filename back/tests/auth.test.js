@@ -1,98 +1,122 @@
-// Testes do fluxo de autenticacao: cadastro e login
-const request = require('supertest'); // simula requisicoes HTTP contra o app, sem subir servidor real
-const app = require('../src/app'); // aplicacao Express configurada
-const { db, prepararBanco, limparBanco, criarEstabelecimento } = require('./setup'); // helpers de teste
+// Testes do login (so equipe) e do gerenciamento da equipe pelo admin
+const request = require('supertest');
+const app = require('../src/app');
+const { db, prepararBanco, limparBanco, criarEstabelecimento, criarUsuario, gerarTokenTeste } = require('./setup');
 
-// Antes de todos os testes deste arquivo, garante que as tabelas existem
 beforeAll(async () => {
   await prepararBanco();
 });
 
-// Antes de cada teste, comeca com o banco limpo e um estabelecimento base criado
 beforeEach(async () => {
   await limparBanco();
   await criarEstabelecimento();
 });
 
-// Depois de todos os testes, fecha a conexao com o banco (evita processo pendurado no Jest)
 afterAll(async () => {
   await db.destroy();
 });
 
-describe('POST /api/auth/registrar', () => {
-  it('cria um novo usuario cliente e devolve um token', async () => {
-    const resposta = await request(app).post('/api/auth/registrar').send({
-      nome: 'Joao da Silva',
-      email: 'joao@teste.com',
-      senha: 'minhasenha',
-      telefone: '51999990000',
-    });
+describe('POST /api/auth/login', () => {
+  it('autentica admin e funcionario com email e senha corretos', async () => {
+    await criarUsuario({ role: 'admin', email: 'chefe@teste.com', senha: 'segredo123' });
+    await criarUsuario({ role: 'funcionario', email: 'recepcao@teste.com', senha: 'segredo123' });
 
-    expect(resposta.status).toBe(201); // 201 = criado com sucesso
-    expect(resposta.body.token).toBeDefined(); // token deve vir na resposta
-    expect(resposta.body.usuario.role).toBe('cliente'); // cadastro publico sempre cria cliente
+    const admin = await request(app).post('/api/auth/login').send({ email: 'chefe@teste.com', senha: 'segredo123' });
+    expect(admin.status).toBe(200);
+    expect(admin.body.usuario.role).toBe('admin');
+    expect(admin.body.token).toBeDefined();
+
+    // email com maiusculas/espacos tambem entra
+    const funcionario = await request(app).post('/api/auth/login').send({ email: ' Recepcao@Teste.com ', senha: 'segredo123' });
+    expect(funcionario.status).toBe(200);
+    expect(funcionario.body.usuario.role).toBe('funcionario');
   });
 
-  it('nao permite cadastrar dois usuarios com o mesmo email', async () => {
-    await request(app).post('/api/auth/registrar').send({
-      nome: 'Joao da Silva',
-      email: 'duplicado@teste.com',
-      senha: 'minhasenha',
-      telefone: '51999990000',
-    });
+  it('rejeita senha incorreta, usuario desativado e conta de cliente antiga', async () => {
+    await criarUsuario({ role: 'admin', email: 'chefe@teste.com', senha: 'segredo123' });
+    await criarUsuario({ role: 'funcionario', email: 'saiu@teste.com', senha: 'segredo123', ativo: false });
+    await criarUsuario({ role: 'cliente', email: 'cliente@teste.com', senha: 'segredo123' });
 
-    const segundaTentativa = await request(app).post('/api/auth/registrar').send({
-      nome: 'Outro Joao',
-      email: 'duplicado@teste.com', // mesmo email do cadastro anterior
-      senha: 'outrasenha',
-      telefone: '51999990000',
-    });
-
-    expect(segundaTentativa.status).toBe(409); // 409 = conflito, email ja usado
+    for (const [email, senha] of [
+      ['chefe@teste.com', 'errada'],
+      ['saiu@teste.com', 'segredo123'],
+      ['cliente@teste.com', 'segredo123'],
+    ]) {
+      const resposta = await request(app).post('/api/auth/login').send({ email, senha });
+      expect(resposta.status).toBe(401);
+    }
   });
 
-  it('exige telefone no cadastro (e por ele que o admin combina o sinal)', async () => {
-    const resposta = await request(app).post('/api/auth/registrar').send({
-      nome: 'Sem Telefone',
-      email: 'semtelefone@teste.com',
-      senha: 'minhasenha',
-    });
+  it('cadastro publico nao existe mais', async () => {
+    const resposta = await request(app)
+      .post('/api/auth/registrar')
+      .send({ nome: 'X', email: 'x@teste.com', senha: '123456', telefone: '51999999999' });
+    expect(resposta.status).toBe(404);
+  });
 
-    expect(resposta.status).toBe(400);
+  it('desativar um funcionario corta o acesso na hora, mesmo com token valido', async () => {
+    const funcionario = await criarUsuario({ role: 'funcionario' });
+    const token = gerarTokenTeste(funcionario);
+
+    expect((await request(app).get('/api/painel').set('Authorization', `Bearer ${token}`)).status).toBe(200);
+    await db('usuarios').where({ id: funcionario.id }).update({ ativo: false });
+    expect((await request(app).get('/api/painel').set('Authorization', `Bearer ${token}`)).status).toBe(401);
   });
 });
 
-describe('POST /api/auth/login', () => {
-  it('autentica um usuario com email e senha corretos', async () => {
-    await request(app).post('/api/auth/registrar').send({
-      nome: 'Maria',
-      email: 'maria@teste.com',
-      senha: 'senhacerta',
-      telefone: '51999990000',
-    });
+describe('Equipe (/api/usuarios)', () => {
+  it('admin cria login de funcionario, que entra e so mexe em reservas', async () => {
+    const admin = await criarUsuario({ role: 'admin' });
+    const tokenAdmin = gerarTokenTeste(admin);
 
-    const resposta = await request(app).post('/api/auth/login').send({
-      email: 'maria@teste.com',
-      senha: 'senhacerta',
-    });
+    const criado = await request(app)
+      .post('/api/usuarios')
+      .set('Authorization', `Bearer ${tokenAdmin}`)
+      .send({ nome: 'Ana Recepcao', email: 'Ana@Teste.com', senha: 'senhaforte', role: 'funcionario' });
+    expect(criado.status).toBe(201);
+    expect(criado.body.email).toBe('ana@teste.com');
+    expect(criado.body.senha_hash).toBeUndefined();
 
-    expect(resposta.status).toBe(200); // login valido
-    expect(resposta.body.token).toBeDefined();
+    const login = await request(app).post('/api/auth/login').send({ email: 'ana@teste.com', senha: 'senhaforte' });
+    const tokenFuncionario = login.body.token;
+
+    // reservas: liberado
+    expect((await request(app).get('/api/reservas').set('Authorization', `Bearer ${tokenFuncionario}`)).status).toBe(200);
+    expect((await request(app).get('/api/mensalistas').set('Authorization', `Bearer ${tokenFuncionario}`)).status).toBe(200);
+    // painel sem os numeros financeiros
+    const painel = await request(app).get('/api/painel').set('Authorization', `Bearer ${tokenFuncionario}`);
+    expect(painel.status).toBe(200);
+    expect(painel.body.mes).toBeUndefined();
+    // financeiro, precos, horarios, equipe: bloqueado
+    for (const rota of ['/api/despesas', '/api/precos', '/api/horarios', '/api/usuarios', '/api/historico']) {
+      expect((await request(app).get(rota).set('Authorization', `Bearer ${tokenFuncionario}`)).status).toBe(403);
+    }
   });
 
-  it('rejeita login com senha incorreta', async () => {
-    await request(app).post('/api/auth/registrar').send({
-      nome: 'Maria',
-      email: 'maria2@teste.com',
-      senha: 'senhacerta',
-      telefone: '51999990000',
-    });
+  it('nao deixa o sistema ficar sem administrador ativo', async () => {
+    const admin = await criarUsuario({ role: 'admin' });
+    const outroAdmin = await criarUsuario({ role: 'admin' });
+    const token = gerarTokenTeste(admin);
 
-    const resposta = await request(app).post('/api/auth/login').send({
-      email: 'maria2@teste.com',
-      senha: 'senhaerrada',
-    });
+    // nao pode desativar a si mesmo
+    const proprio = await request(app).patch(`/api/usuarios/${admin.id}`).set('Authorization', `Bearer ${token}`).send({ ativo: false });
+    expect(proprio.status).toBe(400);
 
-    expect(resposta.status).toBe(401); // 401 = nao autorizado
+    // pode desativar o outro admin enquanto sobrar um
+    const outro = await request(app).patch(`/api/usuarios/${outroAdmin.id}`).set('Authorization', `Bearer ${token}`).send({ ativo: false });
+    expect(outro.status).toBe(200);
+    expect(outro.body.ativo).toBeFalsy();
+  });
+
+  it('registra no historico quem criou o login', async () => {
+    const admin = await criarUsuario({ role: 'admin' });
+    await request(app)
+      .post('/api/usuarios')
+      .set('Authorization', `Bearer ${gerarTokenTeste(admin)}`)
+      .send({ nome: 'Bruno Caixa', email: 'bruno@teste.com', senha: 'senhaforte' });
+
+    const historico = await request(app).get('/api/historico').set('Authorization', `Bearer ${gerarTokenTeste(admin)}`);
+    expect(historico.body[0].usuario_nome).toBe('Admin Teste');
+    expect(historico.body[0].descricao).toContain('Bruno Caixa');
   });
 });

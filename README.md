@@ -42,111 +42,116 @@ npm run dev                  # sobe a API em http://localhost:3000 (com reload a
 | `npm run seed` | popula o banco com dados de exemplo |
 | `npm test` | roda a suíte de testes (Jest + Supertest) em um banco SQLite isolado (`data/test.sqlite3`) |
 
-### Usuários criados pelo seed
+### Usuários criados pelo seed (só ambiente local)
 
 | Papel | Email | Senha |
 |---|---|---|
 | admin | admin@esporteulbra.com | esporte123 |
-| cliente | cliente@quadras.com | cliente123 |
+| funcionario | funcionario@esporteulbra.com | funcionario123 |
+
+Nunca rode o seed em produção: essas senhas são públicas. Em produção, os logins são criados
+pelo admin na tela **Equipe e acessos**.
+
+### Como o sistema funciona
+
+- **Cliente avulso não tem conta.** No site ele vê as quadras, os horários livres e o valor de
+  cada horário, escolhe um ou mais horários seguidos e informa **nome completo e telefone**. O
+  pedido nasce `pendente` e ele acompanha tudo pelo link `/reserva/:codigo` (status, chave Pix
+  com botão copiar, botão para mandar o comprovante pelo WhatsApp, desistir enquanto pendente).
+- **Mensalista** é cadastrado uma vez pela equipe, que marca as datas do mês para ele num
+  calendário (com valor combinado). Ele não precisa fazer nada no site.
+- **Equipe** entra por `/admin/login` (não há link no site público):
+  - `admin`: acesso total (preços, horários, despesas, relatórios, equipe, histórico, configurações)
+  - `funcionario`: só painel, agenda e mensalistas (confirma, lança, edita e cancela reservas)
 
 ### Modelo de dados
 
 ```
-estabelecimentos      id, nome, endereco
-usuarios              id, estabelecimento_id, nome, email, senha_hash, role, telefone
-quadras               id, estabelecimento_id, nome, tipo_esporte, valor_hora, descricao, foto_url, ativa
-reservas_recorrentes  id, quadra_id, usuario_id, dia_semana, hora_inicio, hora_fim, data_inicio, data_fim, ativa
-reservas              id, quadra_id, usuario_id, recorrencia_id, data, hora_inicio, hora_fim,
-                       status, status_pagamento, forma_pagamento, valor_cobrado
-manutencoes           id, quadra_id, data_inicio, data_fim, tipo, descricao, valor_gasto
+estabelecimentos        id, nome, percentual_sinal, chave_pix, whatsapp, horas_expiracao_pendente
+usuarios                id, nome, email, senha_hash, role (admin|funcionario), ativo
+quadras                 id, nome, tipo_esporte, valor_hora (preco base), descricao, ativa
+horarios_funcionamento  quadra_id, dia_semana, hora_abertura, hora_fechamento  (sem linha = fechado)
+excecoes_horario        data, quadra_id (null = todas), fechado, hora_abertura, hora_fechamento, motivo
+faixas_preco            quadra_id, dia_semana, hora_inicio, hora_fim, valor_hora
+mensalistas             id, nome, telefone, observacao, ativo
+reservas                id, quadra_id, mensalista_id, nome_visitante, telefone_visitante, data,
+                        hora_inicio, hora_fim, status, status_pagamento, forma_pagamento,
+                        valor_cobrado, valor_sinal, codigo, motivo_cancelamento, observacao
+manutencoes             id, quadra_id, data_inicio, data_fim, tipo, descricao, valor_gasto
+despesas                id, categoria (agua|luz|funcionarios|outro), valor, data, comprovante_url
+funcionarios            id, nome, salario, ativo   (profissionais da folha: geram a despesa do mes)
+historico               usuario_id, usuario_nome, acao, descricao, created_at
 ```
 
-Já modelamos `estabelecimentos` mesmo operando hoje com um único complexo, para permitir
-expansão para múltiplas unidades no futuro sem redesenhar o banco.
+### Regras de negócio
 
-### Papéis de acesso
+Centralizadas em [`src/services/reservaService.js`](back/src/services/reservaService.js):
 
-| Recurso | Admin | Cliente |
-|---|---|---|
-| Quadras | CRUD completo | somente leitura |
-| Agenda (reservas) | vê/gerencia todas, confirma/recusa pendentes, marca pagamento | vê e cria as próprias (ficam pendentes), cancela as próprias |
-| Reservas recorrentes | vê/cancela/confirma todas | cria/cancela as próprias |
-| Configuração do sinal (% e chave Pix) | lê e altera | só lê |
-| Manutenções e custos | CRUD completo | sem acesso |
-| Relatórios | acesso completo | sem acesso |
-
-### Regras de negócio implementadas
-
-Toda a lógica abaixo está centralizada em [`src/services/reservaService.js`](back/src/services/reservaService.js),
-para não ficar espalhada/duplicada entre controllers:
-
-1. **Quadra inativa não pode ser reservada.** Admin desativa uma quadra (ex: reforma longa) sem apagar o histórico de reservas antigas.
-2. **Não é possível reservar um horário no passado.**
-3. **`hora_fim` deve ser maior que `hora_inicio`.**
-4. **Quadra em manutenção bloqueia reservas naquele período.** A checagem é por data (a manutenção bloqueia o dia inteiro, não apenas um horário específico).
-5. **Conflito de horário**: não pode haver duas reservas ativas com sobreposição de horário na mesma quadra, mesmo que os horários não sejam idênticos (ex: 10:00–11:00 conflita com 10:30–11:30). Reservas canceladas liberam o horário.
-6. **Reserva recorrente = "molde" + ocorrências.** Uma recorrência (`reservas_recorrentes`) gera automaticamente uma linha em `reservas` para cada semana, entre `data_inicio` e `data_fim` (ou um horizonte de 90 dias, se não houver `data_fim`). Cada ocorrência pode ser cancelada isoladamente sem afetar a série; cancelar a série inteira só afeta ocorrências **futuras** (o passado não é alterado). Datas que conflitam com outra reserva ou manutenção são puladas e reportadas ao criar a recorrência, em vez de travar a série inteira.
-7. **Permissão de cancelamento**: cliente só cancela a própria reserva; admin cancela qualquer uma.
-8. **Criar manutenção não cancela reservas existentes automaticamente** — o admin recebe a lista de reservas afetadas na resposta e decide manualmente o que fazer (remarcar, avisar o cliente, etc.), para não cancelar algo sem o admin saber.
-9. **Reserva do cliente aguarda confirmação do admin.** Ela nasce `pendente` e já ocupa o horário (ninguém reserva por cima); o admin confirma (`confirmada`) ou recusa (`cancelada`, libera o horário). Reserva criada pelo próprio admin já nasce confirmada. Horário fixo pode ser confirmado de uma vez (todas as ocorrências futuras pendentes). Relatórios contam só reservas confirmadas.
-   **Pagamento é manual** (sem gateway por enquanto): cada reserva tem `status_pagamento` (`pendente`/`pago`), alterado só pelo admin.
-10. **Valor cobrado é fixo por quadra** (`valor_hora`) e calculado no momento da criação da reserva, proporcional à duração — assim o valor histórico de uma reserva não muda se o preço da quadra for reajustado depois.
-11. **Reservar exige cadastro** (com telefone obrigatório, para o admin combinar o sinal). Sem login, a vitrine mostra só livre/ocupado e o botão "Reservar" leva ao login/cadastro, voltando para a mesma quadra depois. As colunas `*_visitante` em `reservas` ficam só para o histórico de quando dava para reservar sem conta.
-12. **Sinal antecipado.** `estabelecimentos.percentual_sinal` (0 a 100, padrão 0 = sem sinal) define o % cobrado; o valor é gravado em `reservas.valor_sinal` na criação (mudar o % não altera reservas antigas). A chave Pix (`estabelecimentos.chave_pix`) aparece para o cliente junto com o valor. O admin configura os dois na aba Perfil.
+1. Quadra inativa não pode ser reservada.
+2. Cliente não reserva no passado (a equipe pode lançar). "Agora" e "hoje" são sempre no fuso de
+   Brasília, mesmo com o servidor da Vercel em UTC.
+3. `hora_fim` maior que `hora_inicio`; datas `AAAA-MM-DD` e horas `HH:MM` validadas.
+4. A reserva precisa caber no **horário de funcionamento** do dia (semanal por quadra, com
+   exceções por data: feriado fechado ou horário diferente).
+5. Quadra em manutenção bloqueia o dia.
+6. Sem sobreposição de horário na mesma quadra (transação + trava da quadra no Postgres e índice
+   único parcial para reservas ativas). Reserva cancelada libera o horário.
+7. Pedido do site nasce `pendente` e já ocupa o horário; a equipe confirma ou recusa. Lançada pela
+   equipe já nasce `confirmada`.
+8. Pendente que ninguém confirma **expira** depois de `horas_expiracao_pendente` (0 = nunca).
+9. **Valor** = soma das faixas de preço do horário (ou `valor_hora` fora das faixas). A equipe pode
+   informar outro valor. O valor fica gravado na reserva: mudar preços não altera reservas feitas.
+10. **Sinal** = `percentual_sinal` sobre o valor, só para pedidos do site.
+11. Um mesmo telefone tem no máximo 5 pedidos pendentes.
+12. Tudo o que a equipe altera vai para o **histórico** (quem, quando, o quê).
 
 ### Testes automatizados
 
-`npm test` cobre, via Jest + Supertest, contra um banco SQLite isolado:
-
-- cadastro e login (incluindo e-mail duplicado e senha incorreta)
-- criação de reserva válida e cálculo do valor cobrado
-- regra 5 (conflito de horário) e regra 4 (bloqueio por manutenção)
-- regra 2 (reserva no passado)
-- regra 7 (permissão de cancelamento: dono, outro cliente, admin)
+`npm test` (Jest + Supertest, SQLite isolado) cobre login e permissões por papel, reserva pelo
+site, link de acompanhamento, conflitos, horário de funcionamento e exceções, faixas de preço,
+fuso horário, expiração de pendentes, mensalistas (lote de datas), relatórios e histórico.
 
 ### Endpoints principais
 
-Todos sob o prefixo `/api`, exceto `/health`.
+Todos sob o prefixo `/api`, exceto `/health`. `[equipe]` = admin ou funcionario.
 
 ```
-POST   /auth/registrar                 cadastro público (sempre cria role=cliente)
-POST   /auth/login
+POST   /auth/login                       equipe entra
+GET    /auth/eu                          [equipe]
+PATCH  /auth/senha                       [equipe] troca a propria senha
 
-GET    /quadras                        [público]  vitrine do site, antes do login
-GET    /quadras/:id                    [público]
-POST   /quadras                        [admin]
-PUT    /quadras/:id                    [admin]
-DELETE /quadras/:id                    [admin]   (soft-delete: so desativa)
+GET    /quadras, /quadras/:id            [publico]
+POST/PUT/DELETE /quadras                 [admin]
 
-GET    /reservas                       [logado]  admin ve todas, cliente ve as suas (?status=pendente)
-GET    /reservas/disponibilidade       [público]  ?quadra_id=&data= (sem dados pessoais de quem reservou)
-POST   /reservas                       [logado]  cliente: nasce pendente; admin: nasce confirmada
-PATCH  /reservas/:id/confirmar         [admin]
-PATCH  /reservas/:id/cancelar          [logado]  dono ou admin (admin recusando uma pendente)
-PATCH  /reservas/:id/pagamento         [admin]
+GET    /reservas/disponibilidade         [publico] grade de 1h do dia com valor e se esta livre
+POST   /reservas/publica                 [publico] pedido com nome/telefone (nasce pendente)
+GET    /reservas/publica/:codigo         [publico] acompanhar
+PATCH  /reservas/publica/:codigo/cancelar[publico] desistir (so pendente)
+GET    /reservas                         [equipe] filtros: data, data_inicio, data_fim, status, quadra_id, mensalista_id
+GET    /reservas/agenda?data=            [equipe] grade do dia com todas as quadras
+POST   /reservas                         [equipe] avulso (nome/telefone) ou mensalista, ja confirmada
+POST   /reservas/lote                    [equipe] varias datas de um mensalista
+PATCH  /reservas/:id                     [equipe] muda horario, valor, observacao
+PATCH  /reservas/:id/confirmar|cancelar|pagamento   [equipe]
 
-GET    /recorrencias                   [logado]
-POST   /recorrencias                   [logado]
-PATCH  /recorrencias/:id/cancelar      [logado]  dono ou admin
-PATCH  /recorrencias/:id/confirmar     [admin]   confirma as ocorrencias futuras pendentes
-
-GET    /configuracao                   [logado]  percentual_sinal, chave_pix
-PUT    /configuracao                   [admin]
-
-GET    /manutencoes                    [admin]
-POST   /manutencoes                    [admin]
-PUT    /manutencoes/:id                [admin]
-DELETE /manutencoes/:id                [admin]
-
-GET    /relatorios/faturamento         [admin]   ?data_inicio=&data_fim=
-GET    /relatorios/ocupacao            [admin]   ?data_inicio=&data_fim=
-GET    /relatorios/manutencoes         [admin]   ?data_inicio=&data_fim=
+GET/POST/PUT /mensalistas                [equipe] ?mes=AAAA-MM traz o resumo do mes
+GET    /painel                           [equipe] pendentes, hoje (+ numeros do mes para admin)
+GET/PUT /horarios/:quadraId              [admin]  horario semanal
+GET/POST/DELETE /horarios/excecoes       [admin]  feriados e datas especiais
+GET/POST/DELETE /precos                  [admin]  faixas de preco
+GET/POST/PUT/DELETE /manutencoes         [admin]
+GET/POST/PUT/DELETE /despesas            [admin]
+GET/POST/PUT/DELETE /funcionarios        [admin]  profissionais da folha
+GET    /relatorios/completo              [admin]  ?data_inicio=&data_fim=&tipos=resumo,faturamento,... (o front gera o PDF)
+GET/POST/PATCH /usuarios                 [admin]  logins da equipe
+GET    /historico                        [admin]
+GET    /configuracao                     [publico]  PUT [admin]
 ```
 
 ### Indo para produção
 
-Trocar de SQLite para PostgreSQL/MySQL exige apenas preencher as variáveis `DB_*` no `.env`
-e usar `NODE_ENV=production` — o bloco `production` já está pronto em [`knexfile.js`](back/knexfile.js).
+Na Vercel, o back aplica sozinho as migrations pendentes na primeira requisição de cada instância.
+Variáveis: `DATABASE_URL` (Supabase), `JWT_SECRET`, `JWT_EXPIRES_IN` e, opcional, `CORS_ORIGIN`.
 
 ---
 
@@ -154,20 +159,16 @@ e usar `NODE_ENV=production` — o bloco `production` já está pronto em [`knex
 
 Angular 18 (standalone components) + Ionic 8.
 
-**Área pública (sem login)**:
-- `/` — home com header dividido em faixas por esporte (vôlei, futsal, basquete, tênis,
-  futevôlei) e faixa verde com contorno dourado com os atalhos "Login" e "Quadras"
-- `/quadras` — vitrine com todas as quadras ativas (nome, tipo, valor/hora)
-- `/quadras/:id` — detalhe da quadra com a agenda de disponibilidade (`modoPublico`: mostra
-  livre/ocupado, mas pede login para reservar de fato)
+**Site público (sem login)**:
+- `/` — home com os esportes, o preço por hora e o passo a passo
+- `/quadras` e `/quadras/:id` — escolher o dia, os horários (com o valor de cada um) e pedir a reserva
+- `/reserva/:codigo` — acompanhar o pedido, copiar a chave Pix, mandar comprovante no WhatsApp
 
-**Após o login**, dois "shells" de tabs (definido pelo `role` do JWT):
-- **Cliente**: Agenda · Minhas Reservas · Perfil
-- **Admin**: Agenda Geral · Quadras · Manutenções · Relatórios · Perfil
-
-A agenda usa um componente compartilhado (`shared/calendario-disponibilidade`) com `ion-datetime`
-mensal + lista de horários do dia — cliente reserva/cancela as próprias reservas, admin vê e
-cancela qualquer uma, visitante (`modoPublico`) só visualiza.
+**Área da equipe (`/admin`, com login)** — menu lateral (vira menu hambúrguer no celular):
+Painel · Agenda (grade quadras × horários) · Mensalistas · Quadras, preços e horários ·
+Feriados e datas especiais · Manutenções · Despesas e profissionais · Relatórios (PDF) ·
+Equipe e acessos · Histórico · Configurações · Minha conta. O funcionário só vê as três primeiras
+e a própria conta.
 
 ### Fotos por esporte
 
@@ -202,24 +203,18 @@ API rodar em outro endereço.
 
 ```
 src/app/
-  core/            services (auth, quadra, reserva, recorrencia, manutencao, relatorio),
-                   guards (authGuard, adminGuard), interceptors (jwt, error), models
+  core/            services (auth, quadra, reserva, gestao, despesa, manutencao, configuracao),
+                   guards (authGuard = equipe logada, adminGuard = so admin), interceptors, models
   home/            landing page publica
-  quadras/         vitrine publica (lista + detalhe)
-  auth/            login, registrar
-  shared/          calendario-disponibilidade, icone-bola, esporte-visual, perfil
-  cliente/tabs/    agenda, minhas-reservas, perfil
-  admin/tabs/      agenda-geral, quadras, manutencoes, relatorios, perfil
+  quadras/         lista e pagina da quadra (escolher dia/horarios e pedir a reserva)
+  reserva/         acompanhamento do pedido pelo link /reserva/:codigo
+  auth/login/      login da equipe (/admin/login)
+  admin/           casca com menu lateral + uma pasta por tela; componentes/reserva-acoes
+                   (detalhe e acoes de uma reserva, usado na agenda, painel e mensalistas)
+  shared/          formatos (datas, moeda, WhatsApp), foto-esporte, icone-bola, logo-ulbra
 ```
 
 Autenticação: token JWT guardado no `localStorage`, anexado automaticamente pelo `jwtInterceptor`;
-um 401 do backend desloga e redireciona para `/login` via `errorInterceptor`.
-
-### Detalhe de implementação: `ion-tabs` e `ion-router-outlet`
-
-O Ionic (`<ion-tabs>`) sempre cria um `<ion-router-outlet>` interno próprio, mesmo quando já
-existe um explícito no template ([ionic-framework#21748](https://github.com/ionic-team/ionic-framework/issues/21748)).
-Esse outlet extra fica vazio mas cobre a tela toda e captura cliques que deveriam ir para os
-botões da página. `src/styles.scss` neutraliza especificamente esse outlet fantasma (ele é sempre
-filho direto de `ion-tabs`, fora de `.tabs-inner`) sem afetar o outlet real. Se um dia trocar de
-versão do Ionic/Angular, vale reconferir se esse workaround ainda é necessário.
+um 401 do backend desloga e redireciona para `/admin/login` via `errorInterceptor`.
+Os estilos compartilhados da área da equipe ficam em `src/theme/admin.scss`, restritos à classe
+`.area-admin`.

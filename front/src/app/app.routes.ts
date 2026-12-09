@@ -1,30 +1,20 @@
-// Arvore de rotas da aplicacao. As paginas de cada aba sao carregadas sob demanda (loadComponent).
-// Os shells de tabs (ClienteTabsPage/AdminTabsPage) sao importados de forma direta (nao lazy):
-// carrega-los via loadComponent cria uma corrida entre o Ionic montar o <ion-tabs> e o Angular
-// terminar de baixar o chunk com o <ion-router-outlet>, o que faz o ion-tabs criar um outlet
-// interno proprio (vazio) por cima do nosso, bloqueando cliques na tela toda.
+// Arvore de rotas da aplicacao.
+// - Site publico (sem login): home, quadras, pagina da quadra (reservar) e acompanhamento da reserva
+// - /admin: area da equipe, com login proprio. Nao ha link para ela no site publico.
+// As paginas sao carregadas sob demanda (loadComponent). A casca da equipe (AdminShellPage) e
+// importada de forma direta: carrega-la via loadComponent cria uma corrida entre o Ionic montar o
+// menu/split-pane e o Angular terminar de baixar o chunk com o <ion-router-outlet>.
 import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
 import { adminGuard } from './core/guards/admin.guard';
-import { ClienteTabsPage } from './cliente/tabs/tabs.page';
-import { AdminTabsPage } from './admin/tabs/tabs.page';
+import { AdminShellPage } from './admin/admin-shell.page';
 
 export const routes: Routes = [
+  // ---------------------------------------------------------------- site publico
   {
     path: '',
-    loadComponent: () => import('./home/home.page').then((m) => m.HomePage), // landing page publica
+    loadComponent: () => import('./home/home.page').then((m) => m.HomePage),
   },
-
-  {
-    path: 'login',
-    loadComponent: () => import('./auth/login/login.page').then((m) => m.LoginPage),
-  },
-  {
-    path: 'registrar',
-    loadComponent: () => import('./auth/registrar/registrar.page').then((m) => m.RegistrarPage),
-  },
-
-  // Vitrine publica de quadras: lista + detalhe (preco e agenda), sem exigir login
   {
     path: 'quadras',
     loadComponent: () => import('./quadras/lista/quadras-lista.page').then((m) => m.QuadrasListaPage),
@@ -33,58 +23,72 @@ export const routes: Routes = [
     path: 'quadras/:id',
     loadComponent: () => import('./quadras/detalhe/quadra-detalhe.page').then((m) => m.QuadraDetalhePage),
   },
-
   {
-    path: 'cliente',
-    canActivate: [authGuard], // exige estar logado (qualquer role)
-    component: ClienteTabsPage,
-    children: [
-      { path: '', redirectTo: 'agenda', pathMatch: 'full' }, // aba inicial do cliente
-      {
-        path: 'agenda',
-        loadComponent: () => import('./cliente/tabs/agenda/agenda.page').then((m) => m.AgendaPage),
-      },
-      {
-        path: 'minhas-reservas',
-        loadComponent: () =>
-          import('./cliente/tabs/minhas-reservas/minhas-reservas.page').then((m) => m.MinhasReservasPage),
-      },
-      {
-        path: 'perfil',
-        loadComponent: () => import('./shared/perfil/perfil.page').then((m) => m.PerfilPage),
-      },
-    ],
+    path: 'reserva/:codigo',
+    loadComponent: () => import('./reserva/acompanhar-reserva.page').then((m) => m.AcompanharReservaPage),
   },
 
+  // ---------------------------------------------------------------- area da equipe
+  {
+    path: 'admin/login',
+    loadComponent: () => import('./auth/login/login.page').then((m) => m.LoginPage),
+  },
   {
     path: 'admin',
-    canActivate: [authGuard, adminGuard], // exige estar logado E ser admin
-    component: AdminTabsPage,
+    canActivate: [authGuard],
+    component: AdminShellPage,
     children: [
-      { path: '', redirectTo: 'agenda-geral', pathMatch: 'full' }, // aba inicial do admin
-      {
-        path: 'agenda-geral',
-        loadComponent: () => import('./admin/tabs/agenda-geral/agenda-geral.page').then((m) => m.AgendaGeralPage),
-      },
+      { path: '', redirectTo: 'painel', pathMatch: 'full' },
+      // admin e funcionario
+      { path: 'painel', loadComponent: () => import('./admin/painel/painel.page').then((m) => m.PainelPage) },
+      { path: 'agenda', loadComponent: () => import('./admin/agenda/agenda.page').then((m) => m.AgendaPage) },
+      { path: 'mensalistas', loadComponent: () => import('./admin/mensalistas/mensalistas.page').then((m) => m.MensalistasPage) },
+      { path: 'conta', loadComponent: () => import('./admin/conta/conta.page').then((m) => m.ContaPage) },
+      // so admin
       {
         path: 'quadras',
-        loadComponent: () => import('./admin/tabs/quadras/quadras.page').then((m) => m.QuadrasPage),
+        canActivate: [adminGuard],
+        loadComponent: () => import('./admin/quadras/quadras-admin.page').then((m) => m.QuadrasAdminPage),
+      },
+      {
+        path: 'datas-especiais',
+        canActivate: [adminGuard],
+        loadComponent: () => import('./admin/datas-especiais/datas-especiais.page').then((m) => m.DatasEspeciaisPage),
       },
       {
         path: 'manutencoes',
-        loadComponent: () =>
-          import('./admin/tabs/manutencoes/manutencoes.page').then((m) => m.ManutencoesPage),
+        canActivate: [adminGuard],
+        loadComponent: () => import('./admin/manutencoes/manutencoes.page').then((m) => m.ManutencoesPage),
+      },
+      {
+        path: 'financeiro',
+        canActivate: [adminGuard],
+        loadComponent: () => import('./admin/financeiro/financeiro.page').then((m) => m.FinanceiroPage),
       },
       {
         path: 'relatorios',
-        loadComponent: () => import('./admin/tabs/relatorios/relatorios.page').then((m) => m.RelatoriosPage),
+        canActivate: [adminGuard],
+        loadComponent: () => import('./admin/relatorios/relatorios.page').then((m) => m.RelatoriosPage),
       },
       {
-        path: 'perfil',
-        loadComponent: () => import('./shared/perfil/perfil.page').then((m) => m.PerfilPage),
+        path: 'equipe',
+        canActivate: [adminGuard],
+        loadComponent: () => import('./admin/equipe/equipe.page').then((m) => m.EquipePage),
+      },
+      {
+        path: 'historico',
+        canActivate: [adminGuard],
+        loadComponent: () => import('./admin/historico/historico.page').then((m) => m.HistoricoPage),
+      },
+      {
+        path: 'configuracoes',
+        canActivate: [adminGuard],
+        loadComponent: () => import('./admin/configuracoes/configuracoes.page').then((m) => m.ConfiguracoesPage),
       },
     ],
   },
 
+  // Endereco antigo de login (de quando cliente tinha conta) leva ao login da equipe
+  { path: 'login', redirectTo: 'admin/login' },
   { path: '**', redirectTo: '' }, // qualquer rota desconhecida volta para a home
 ];

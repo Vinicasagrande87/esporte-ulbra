@@ -1,0 +1,183 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start"><ion-menu-button></ion-menu-button></ion-buttons>
+    <ion-title>Agenda</ion-title>
+    <ion-buttons slot="end">
+      <ion-button (click)="carregar()"><ion-icon slot="icon-only" name="refresh-outline"></ion-icon></ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <div class="conteudo">
+    <!-- Navegacao de dias -->
+    <div class="navegacao">
+      <ion-button fill="outline" size="small" (click)="mudarDia(-1)"><ion-icon slot="icon-only" name="chevron-back-outline"></ion-icon></ion-button>
+      <div class="dia-atual">
+        <strong>{{ dataCurta(data()) }}</strong>
+        <input type="date" [value]="data()" (change)="irPara($any($event.target).value)" />
+      </div>
+      <ion-button fill="outline" size="small" (click)="mudarDia(1)"><ion-icon slot="icon-only" name="chevron-forward-outline"></ion-icon></ion-button>
+      <ion-button fill="clear" size="small" (click)="hoje()">Hoje</ion-button>
+    </div>
+
+    <div class="legenda">
+      <span><i class="cor livre"></i> Livre (clique para reservar)</span>
+      <span><i class="cor pendente"></i> Aguardando confirmação</span>
+      <span><i class="cor confirmada"></i> Confirmada</span>
+      <span><i class="cor mensalista"></i> Mensalista</span>
+    </div>
+
+    @if (erro()) {
+      <p class="erro">{{ erro() }}</p>
+    }
+
+    @if (agenda(); as a) {
+      @if (a.colunas.length === 0) {
+        <p class="vazio">Nenhuma quadra ativa.</p>
+      } @else {
+        <div class="grade-externa" [class.carregando]="carregando()">
+          <table class="grade">
+            <thead>
+              <tr>
+                <th class="col-hora"></th>
+                @for (coluna of a.colunas; track coluna.quadra.id) {
+                  <th>
+                    {{ coluna.quadra.nome }}
+                    @if (!coluna.aberto) {
+                      <small class="fechado">Fechada{{ coluna.motivo ? ': ' + coluna.motivo : '' }}</small>
+                    }
+                  </th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (hora of linhas(); track hora) {
+                <tr>
+                  <td class="col-hora">{{ hora }}</td>
+                  @for (coluna of a.colunas; track coluna.quadra.id) {
+                    @let s = slot(coluna, hora);
+                    @if (!s) {
+                      <td class="celula indisponivel"></td>
+                    } @else if (s.reserva) {
+                      @let r = s.reserva;
+                      <td
+                        class="celula ocupada"
+                        [class.pendente]="r.status === 'pendente'"
+                        [class.confirmada]="r.status === 'confirmada' && !r.mensalista_id"
+                        [class.mensalista]="!!r.mensalista_id"
+                        [class.continuacao]="!comecaAqui(s)"
+                        (click)="clicar(coluna, s)"
+                      >
+                        @if (comecaAqui(s)) {
+                          <span class="nome">{{ r.nome_cliente }}</span>
+                          <span class="detalhe">{{ r.hora_inicio }}–{{ r.hora_fim }} · {{ moeda(r.valor_cobrado) }}</span>
+                        }
+                      </td>
+                    } @else {
+                      <td class="celula livre" [class.passado]="s.passado" (click)="clicar(coluna, s)">
+                        <span class="detalhe">{{ moeda(s.valor) }}</span>
+                      </td>
+                    }
+                  }
+                </tr>
+              } @empty {
+                <tr><td [attr.colspan]="a.colunas.length + 1" class="vazio">Todas as quadras fechadas neste dia.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    } @else {
+      <ion-spinner name="crescent"></ion-spinner>
+    }
+  </div>
+
+  <!-- Detalhe de uma reserva -->
+  <ion-modal class="area-admin" [isOpen]="!!reservaAberta()" (didDismiss)="reservaAberta.set(null)">
+    <ng-template>
+      <ion-header>
+        <ion-toolbar>
+          <ion-title>Reserva #{{ reservaAberta()?.id }}</ion-title>
+          <ion-buttons slot="end"><ion-button (click)="reservaAberta.set(null)">Fechar</ion-button></ion-buttons>
+        </ion-toolbar>
+      </ion-header>
+      <ion-content class="ion-padding">
+        @if (reservaAberta(); as r) {
+          <app-reserva-acoes [reserva]="r" (alterou)="aoAlterarReserva()"></app-reserva-acoes>
+        }
+      </ion-content>
+    </ng-template>
+  </ion-modal>
+
+  <!-- Nova reserva num horario livre -->
+  <ion-modal class="area-admin" [isOpen]="!!nova()" (didDismiss)="nova.set(null)">
+    <ng-template>
+      <ion-header>
+        <ion-toolbar>
+          <ion-title>Nova reserva</ion-title>
+          <ion-buttons slot="end"><ion-button (click)="nova.set(null)">Fechar</ion-button></ion-buttons>
+        </ion-toolbar>
+      </ion-header>
+      <ion-content class="ion-padding">
+        @if (nova(); as f) {
+          <p><strong>{{ f.coluna.quadra.nome }}</strong> · {{ dataCurta(data()) }}</p>
+
+          <div class="grade-formulario">
+            <label class="campo-nativo">
+              Duração
+              <select [(ngModel)]="f.duracao">
+                @for (h of duracoesPossiveis(f); track h) {
+                  <option [ngValue]="h">{{ h }} hora{{ h > 1 ? 's' : '' }}</option>
+                }
+              </select>
+            </label>
+            <label class="campo-nativo">
+              Horário
+              <input [value]="f.horaInicio + ' às ' + horaFim(f)" disabled />
+            </label>
+          </div>
+
+          <ion-segment [(ngModel)]="f.tipo" class="ion-margin-vertical">
+            <ion-segment-button value="avulso">Cliente avulso</ion-segment-button>
+            <ion-segment-button value="mensalista">Mensalista</ion-segment-button>
+          </ion-segment>
+
+          @if (f.tipo === 'avulso') {
+            <div class="grade-formulario">
+              <label class="campo-nativo">Nome completo <input [(ngModel)]="f.nome" placeholder="Nome e sobrenome" /></label>
+              <label class="campo-nativo">Telefone <input [(ngModel)]="f.telefone" type="tel" placeholder="(51) 99999-9999" /></label>
+            </div>
+          } @else {
+            <label class="campo-nativo">
+              Mensalista
+              <select [(ngModel)]="f.mensalistaId">
+                <option [ngValue]="null" disabled>Escolha...</option>
+                @for (m of mensalistas(); track m.id) {
+                  <option [ngValue]="m.id">{{ m.nome }}</option>
+                }
+              </select>
+            </label>
+            @if (mensalistas().length === 0) {
+              <p class="explicacao">Nenhum mensalista cadastrado. Cadastre na tela "Mensalistas".</p>
+            }
+          }
+
+          <div class="grade-formulario">
+            <label class="campo-nativo">
+              Valor (R$) — tabela: {{ moeda(valorTabela(f)) }}
+              <input type="number" min="0" step="0.01" [(ngModel)]="f.valor" [placeholder]="valorTabela(f).toFixed(2)" />
+            </label>
+            <label class="campo-nativo">Observação (interna) <input [(ngModel)]="f.observacao" maxlength="500" /></label>
+          </div>
+          <p class="explicacao">Deixe o valor em branco para usar a tabela de preços. Reserva lançada pela equipe já nasce confirmada.</p>
+
+          @if (erroNova()) {
+            <p class="erro">{{ erroNova() }}</p>
+          }
+          <ion-button expand="block" (click)="salvarNova()" [disabled]="salvando()">{{ salvando() ? 'Salvando...' : 'Reservar' }}</ion-button>
+        }
+      </ion-content>
+    </ng-template>
+  </ion-modal>
+</ion-content>

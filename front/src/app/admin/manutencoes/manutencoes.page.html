@@ -1,0 +1,67 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start"><ion-menu-button></ion-menu-button></ion-buttons>
+    <ion-title>Manutenções</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <div class="conteudo">
+    <p class="explicacao">A quadra fica bloqueada para reservas nos dias da manutenção. O valor gasto entra nos relatórios.</p>
+
+    <div class="cartao">
+      <div class="grade-formulario">
+        <label class="campo-nativo">
+          Quadra
+          <select [(ngModel)]="form.quadraId">
+            <option [ngValue]="null" disabled>Escolha...</option>
+            @for (q of quadras(); track q.id) {
+              <option [ngValue]="q.id">{{ q.nome }}</option>
+            }
+          </select>
+        </label>
+        <label class="campo-nativo">De <input type="date" [(ngModel)]="form.dataInicio" /></label>
+        <label class="campo-nativo">Até <input type="date" [(ngModel)]="form.dataFim" [min]="form.dataInicio" /></label>
+        <label class="campo-nativo">
+          Tipo
+          <select [(ngModel)]="form.tipo">
+            <option value="preventiva">Preventiva</option>
+            <option value="corretiva">Corretiva</option>
+          </select>
+        </label>
+        <label class="campo-nativo">Valor gasto (R$) <input type="number" min="0" step="0.01" [(ngModel)]="form.valor" /></label>
+        <label class="campo-nativo">Descrição <input [(ngModel)]="form.descricao" placeholder="Ex: troca da rede" /></label>
+      </div>
+      @if (erro()) {
+        <p class="erro">{{ erro() }}</p>
+      }
+      @if (avisoReservas() > 0) {
+        <p class="erro">Atenção: {{ avisoReservas() }} reserva(s) já marcada(s) nesse período não foram canceladas. Confira a agenda e avise os clientes.</p>
+      }
+      <ion-button (click)="salvar()" [disabled]="!form.quadraId || !form.dataInicio">Agendar manutenção</ion-button>
+    </div>
+
+    <div class="titulo-secao"><h2>Manutenções cadastradas</h2></div>
+    <div class="rolagem-horizontal">
+      <table class="tabela">
+        <thead>
+          <tr><th>Quadra</th><th>Período</th><th>Tipo</th><th>Descrição</th><th>Valor (R$)</th><th></th></tr>
+        </thead>
+        <tbody>
+          @for (m of manutencoes(); track m.id) {
+            <tr>
+              <td>{{ nomeQuadra(m.quadra_id) }}</td>
+              <td>{{ dataBR(m.data_inicio) }}{{ m.data_fim !== m.data_inicio ? ' a ' + dataBR(m.data_fim) : '' }}</td>
+              <td>{{ m.tipo }}</td>
+              <td>{{ m.descricao || '-' }}</td>
+              <td class="campo-nativo"><input type="number" min="0" step="0.01" [value]="m.valor_gasto" (change)="atualizarValor(m, $any($event.target).value)" style="width: 110px" /></td>
+              <td><ion-button fill="clear" color="danger" size="small" (click)="remover(m)"><ion-icon slot="icon-only" name="trash-outline"></ion-icon></ion-button></td>
+            </tr>
+          } @empty {
+            <tr><td colspan="6" class="vazio">Nenhuma manutenção cadastrada.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+</ion-content>

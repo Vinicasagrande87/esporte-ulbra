@@ -1,0 +1,199 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start"><ion-menu-button></ion-menu-button></ion-buttons>
+    <ion-title>Mensalistas</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <div class="conteudo">
+    <p class="explicacao">
+      Clientes fixos: cadastre uma vez e marque as datas do mês para eles (com o valor combinado). O mensalista não precisa
+      fazer nada no site.
+    </p>
+
+    <div class="navegacao-mes">
+      <ion-button fill="outline" size="small" (click)="mudarMes(-1)"><ion-icon slot="icon-only" name="chevron-back-outline"></ion-icon></ion-button>
+      <strong>{{ mesPorExtenso(mes()) }}</strong>
+      <ion-button fill="outline" size="small" (click)="mudarMes(1)"><ion-icon slot="icon-only" name="chevron-forward-outline"></ion-icon></ion-button>
+      <span class="espaco"></span>
+      <ion-button size="small" (click)="novo()"><ion-icon slot="start" name="add-outline"></ion-icon>Novo mensalista</ion-button>
+    </div>
+
+    <div class="numeros">
+      <div class="numero destaque"><span>Total do mês</span><strong>{{ moeda(totais().total) }}</strong></div>
+      <div class="numero positivo"><span>Já pago</span><strong>{{ moeda(totais().pago) }}</strong></div>
+      <div class="numero"><span>A receber</span><strong>{{ moeda(totais().receber) }}</strong></div>
+    </div>
+
+    @if (erro()) {
+      <p class="erro">{{ erro() }}</p>
+    }
+
+    <div class="lista">
+      @for (m of mensalistas(); track m.id) {
+        <div class="cartao mensalista" [class.inativo]="!m.ativo">
+          <div class="cabeca">
+            <div>
+              <strong>{{ m.nome }}</strong>
+              @if (!m.ativo) {
+                <span class="selo inativo">Inativo</span>
+              }
+              <p class="secundaria">{{ telefoneBR(m.telefone) }}{{ m.observacao ? ' · ' + m.observacao : '' }}</p>
+            </div>
+            <div class="valores">
+              <span>{{ m.reservas_mes }} reserva(s)</span>
+              <strong>{{ moeda(m.total_mes) }}</strong>
+              @if ((m.a_receber_mes ?? 0) > 0) {
+                <span class="a-receber">a receber {{ moeda(m.a_receber_mes) }}</span>
+              } @else if ((m.total_mes ?? 0) > 0) {
+                <span class="pago">tudo pago ✓</span>
+              }
+            </div>
+          </div>
+          <div class="linha-acoes">
+            @if (m.ativo) {
+              <ion-button size="small" (click)="abrirMarcacao(m)"><ion-icon slot="start" name="calendar-outline"></ion-icon>Marcar datas</ion-button>
+            }
+            <ion-button size="small" fill="outline" (click)="verReservas(m)">Reservas do mês</ion-button>
+            <ion-button size="small" fill="clear" (click)="editar(m)">Editar</ion-button>
+            <ion-button size="small" fill="clear" [color]="m.ativo ? 'danger' : 'success'" (click)="alternarAtivo(m)">{{ m.ativo ? 'Desativar' : 'Reativar' }}</ion-button>
+          </div>
+        </div>
+      } @empty {
+        <p class="vazio">Nenhum mensalista cadastrado ainda.</p>
+      }
+    </div>
+  </div>
+
+  <!-- Cadastro / edicao -->
+  <ion-modal class="area-admin" [isOpen]="mostrandoFormulario()" (didDismiss)="mostrandoFormulario.set(false)">
+    <ng-template>
+      <ion-header>
+        <ion-toolbar>
+          <ion-title>{{ formulario.id ? 'Editar mensalista' : 'Novo mensalista' }}</ion-title>
+          <ion-buttons slot="end"><ion-button (click)="mostrandoFormulario.set(false)">Fechar</ion-button></ion-buttons>
+        </ion-toolbar>
+      </ion-header>
+      <ion-content class="ion-padding">
+        <label class="campo-nativo">Nome completo (ou nome do time/responsável) <input [(ngModel)]="formulario.nome" /></label>
+        <label class="campo-nativo">Telefone (WhatsApp) <input type="tel" [(ngModel)]="formulario.telefone" placeholder="(51) 99999-9999" /></label>
+        <label class="campo-nativo">Observação <input [(ngModel)]="formulario.observacao" placeholder="Ex: paga todo dia 5" /></label>
+        @if (erroFormulario()) {
+          <p class="erro">{{ erroFormulario() }}</p>
+        }
+        <ion-button expand="block" (click)="salvar()" [disabled]="salvando()">Salvar</ion-button>
+      </ion-content>
+    </ng-template>
+  </ion-modal>
+
+  <!-- Marcar datas do mes -->
+  <ion-modal class="area-admin modal-grande" [isOpen]="!!marcando()" (didDismiss)="marcando.set(null)">
+    <ng-template>
+      <ion-header>
+        <ion-toolbar>
+          <ion-title>Marcar datas — {{ marcando()?.nome }}</ion-title>
+          <ion-buttons slot="end"><ion-button (click)="marcando.set(null)">Fechar</ion-button></ion-buttons>
+        </ion-toolbar>
+      </ion-header>
+      <ion-content class="ion-padding">
+        <div class="grade-formulario">
+          <label class="campo-nativo">
+            Quadra
+            <select [(ngModel)]="lote.quadraId">
+              @for (q of quadras(); track q.id) {
+                <option [ngValue]="q.id">{{ q.nome }}</option>
+              }
+            </select>
+          </label>
+          <label class="campo-nativo">
+            Início
+            <select [(ngModel)]="lote.horaInicio">
+              @for (h of horarios; track h) {
+                <option [value]="h">{{ h }}</option>
+              }
+            </select>
+          </label>
+          <label class="campo-nativo">
+            Fim
+            <select [(ngModel)]="lote.horaFim">
+              @for (h of horarios; track h) {
+                <option [value]="h">{{ h }}</option>
+              }
+            </select>
+          </label>
+          <label class="campo-nativo">
+            Valor por dia (R$)
+            <input type="number" min="0" step="0.01" [(ngModel)]="lote.valor" placeholder="vazio = tabela de preços" />
+          </label>
+        </div>
+
+        <div class="navegacao-mes">
+          <ion-button fill="clear" size="small" (click)="mudarMes(-1)"><ion-icon slot="icon-only" name="chevron-back-outline"></ion-icon></ion-button>
+          <strong>{{ mesPorExtenso(mes()) }}</strong>
+          <ion-button fill="clear" size="small" (click)="mudarMes(1)"><ion-icon slot="icon-only" name="chevron-forward-outline"></ion-icon></ion-button>
+        </div>
+        <p class="explicacao">Toque nos dias, ou no nome do dia da semana para marcar todos (ex: todas as terças).</p>
+
+        <div class="calendario">
+          @for (nome of diasSemanaCurto; track nome; let d = $index) {
+            <button type="button" class="cabeca-dia" (click)="alternarDiaDaSemana(d)">{{ nome }}</button>
+          }
+          @for (semana of semanas(); track $index) {
+            @for (data of semana; track $index) {
+              <button
+                type="button"
+                class="dia"
+                [class.vazio]="!data"
+                [class.passado]="data && data < hoje"
+                [class.marcado]="data && datasEscolhidas().has(data)"
+                [disabled]="!data || data < hoje"
+                (click)="alternarData(data)"
+              >
+                {{ data ? data.slice(8) : '' }}
+              </button>
+            }
+          }
+        </div>
+
+        @if (erroLote()) {
+          <p class="erro">{{ erroLote() }}</p>
+        }
+        @if (resultadoLote(); as r) {
+          <div class="cartao">
+            <p class="sucesso">✓ {{ r.criadas.length }} data(s) reservada(s).</p>
+            @for (p of r.puladas; track p.data) {
+              <p class="erro">✗ {{ dataBR(p.data) }}: {{ p.motivo }}</p>
+            }
+          </div>
+        }
+
+        <ion-button expand="block" (click)="reservarDatas()" [disabled]="datasEscolhidas().size === 0 || !lote.quadraId">
+          Reservar {{ datasEscolhidas().size }} data(s)
+        </ion-button>
+      </ion-content>
+    </ng-template>
+  </ion-modal>
+
+  <!-- Reservas do mes de um mensalista -->
+  <ion-modal class="area-admin modal-grande" [isOpen]="!!vendo()" (didDismiss)="vendo.set(null)">
+    <ng-template>
+      <ion-header>
+        <ion-toolbar>
+          <ion-title>{{ vendo()?.nome }} — {{ mesPorExtenso(mes()) }}</ion-title>
+          <ion-buttons slot="end"><ion-button (click)="vendo.set(null)">Fechar</ion-button></ion-buttons>
+        </ion-toolbar>
+      </ion-header>
+      <ion-content class="ion-padding">
+        @if (naoPagasDoMes > 0) {
+          <ion-button size="small" color="success" (click)="marcarTodasPagas()">Marcar as {{ naoPagasDoMes }} não pagas como pagas (Pix)</ion-button>
+        }
+        @for (r of reservasDoMes(); track r.id) {
+          <app-reserva-acoes [reserva]="r" (alterou)="aposAlterarReserva()"></app-reserva-acoes>
+        } @empty {
+          <p class="vazio">Nenhuma reserva neste mês.</p>
+        }
+      </ion-content>
+    </ng-template>
+  </ion-modal>
+</ion-content>

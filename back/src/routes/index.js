@@ -1,26 +1,36 @@
 // Arquivo que junta todas as rotas da aplicacao em um so lugar
 const express = require('express'); // framework de rotas HTTP
 
-const authRoutes = require('./auth.routes'); // rotas de cadastro/login
-const quadraRoutes = require('./quadra.routes'); // rotas de quadras
-const reservaRoutes = require('./reserva.routes'); // rotas de reservas avulsas
-const recorrenciaRoutes = require('./recorrencia.routes'); // rotas de reservas recorrentes
-const manutencaoRoutes = require('./manutencao.routes'); // rotas de manutencao
-const despesaRoutes = require('./despesa.routes'); // rotas de despesas operacionais
-const funcionarioRoutes = require('./funcionario.routes'); // rotas de funcionarios (custo fixo mensal)
-const relatorioRoutes = require('./relatorio.routes'); // rotas de relatorios
-const configuracaoRoutes = require('./configuracao.routes'); // % do sinal e chave pix
+const authRoutes = require('./auth.routes'); // login da equipe
+const painelRoutes = require('./painel.routes'); // painel inicial da area da equipe
+const quadraRoutes = require('./quadra.routes'); // quadras (leitura publica)
+const reservaRoutes = require('./reserva.routes'); // agenda (publica + equipe)
+const mensalistaRoutes = require('./mensalista.routes'); // clientes fixos
+const horarioRoutes = require('./horario.routes'); // horario de funcionamento e excecoes
+const precoRoutes = require('./preco.routes'); // faixas de preco
+const manutencaoRoutes = require('./manutencao.routes'); // manutencoes das quadras
+const despesaRoutes = require('./despesa.routes'); // despesas operacionais (agua, luz...)
+const funcionarioRoutes = require('./funcionario.routes'); // profissionais (folha mensal)
+const relatorioRoutes = require('./relatorio.routes'); // relatorios para o PDF
+const configuracaoRoutes = require('./configuracao.routes'); // sinal, Pix, WhatsApp, expiracao
+const usuarioRoutes = require('./usuario.routes'); // logins da equipe
+const historicoRoutes = require('./historico.routes'); // historico de alteracoes
 
 const router = express.Router(); // roteador principal da API
 
-router.use('/auth', authRoutes); // ex: POST /auth/login
-router.use('/quadras', quadraRoutes); // ex: GET /quadras
-router.use('/reservas', reservaRoutes); // ex: POST /reservas
-router.use('/recorrencias', recorrenciaRoutes); // ex: POST /recorrencias
-router.use('/manutencoes', manutencaoRoutes); // ex: GET /manutencoes
-router.use('/despesas', despesaRoutes); // ex: GET /despesas
-router.use('/funcionarios', funcionarioRoutes); // ex: GET /funcionarios
-router.use('/relatorios', relatorioRoutes); // ex: GET /relatorios/faturamento
-router.use('/configuracao', configuracaoRoutes); // ex: GET /configuracao
+router.use('/auth', authRoutes);
+router.use('/painel', painelRoutes);
+router.use('/quadras', quadraRoutes);
+router.use('/reservas', reservaRoutes);
+router.use('/mensalistas', mensalistaRoutes);
+router.use('/horarios', horarioRoutes);
+router.use('/precos', precoRoutes);
+router.use('/manutencoes', manutencaoRoutes);
+router.use('/despesas', despesaRoutes);
+router.use('/funcionarios', funcionarioRoutes);
+router.use('/relatorios', relatorioRoutes);
+router.use('/configuracao', configuracaoRoutes);
+router.use('/usuarios', usuarioRoutes);
+router.use('/historico', historicoRoutes);
 
 module.exports = router; // exporta o roteador principal

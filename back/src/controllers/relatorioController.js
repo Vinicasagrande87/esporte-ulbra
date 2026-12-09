@@ -1,149 +1,193 @@
-// Controller de relatorios: acesso restrito ao admin (aplicado nas rotas via middleware isAdmin)
-// Todos os relatorios aceitam data_inicio e data_fim opcionais na query string para filtrar o periodo
-const db = require('../db'); // conexao com o banco
+// Controller de relatorios (admin). O admin escolhe o periodo e quais relatorios quer; a rota
+// /relatorios/completo devolve os dados de todos os escolhidos de uma vez e o front gera o PDF.
+const db = require('../db');
+const AppError = require('../utils/AppError');
+const dataHora = require('../utils/dataHora');
+const funcionarioService = require('../services/funcionarioService');
 
-// GET /relatorios/faturamento - soma o valor cobrado das reservas, agrupado por quadra
-async function faturamento(req, res, next) {
-  try {
-    const { data_inicio, data_fim } = req.query; // periodo opcional informado na url
+// Relatorios disponiveis, na ordem em que aparecem no PDF
+const TIPOS = ['resumo', 'faturamento', 'ocupacao', 'mensalistas', 'reservas', 'agua', 'luz', 'profissionais', 'outras', 'manutencoes'];
 
-    let consulta = db('reservas')
-      .join('quadras', 'quadras.id', 'reservas.quadra_id') // junta para trazer o nome da quadra
-      .where('reservas.status', 'confirmada') // so reserva confirmada pelo admin gera faturamento
-      .select('quadras.id as quadra_id', 'quadras.nome as quadra_nome')
-      .sum('reservas.valor_cobrado as total_faturado') // soma o valor cobrado
-      .count('reservas.id as total_reservas') // conta quantas reservas entraram na soma
-      .groupBy('quadras.id', 'quadras.nome'); // um total por quadra
+// Categoria de despesa usada por cada relatorio de gasto
+const CATEGORIA_DO_TIPO = { agua: 'agua', luz: 'luz', profissionais: 'funcionarios', outras: 'outro' };
 
-    if (data_inicio) {
-      consulta = consulta.andWhere('reservas.data', '>=', data_inicio); // filtra a partir da data
-    }
-    if (data_fim) {
-      consulta = consulta.andWhere('reservas.data', '<=', data_fim); // filtra ate a data
-    }
+const numero = (valor) => Number(Number(valor || 0).toFixed(2));
 
-    const resultado = await consulta; // executa a consulta
-    return res.json(resultado);
-  } catch (erro) {
-    return next(erro);
-  }
+function horasDaReserva(reserva) {
+  return (dataHora.paraMinutos(reserva.hora_fim) - dataHora.paraMinutos(reserva.hora_inicio)) / 60;
 }
 
-// GET /relatorios/ocupacao - conta quantas reservas cada quadra teve no periodo
-async function ocupacao(req, res, next) {
-  try {
-    const { data_inicio, data_fim } = req.query; // periodo opcional
-
-    let consulta = db('reservas')
-      .join('quadras', 'quadras.id', 'reservas.quadra_id')
-      .where('reservas.status', 'confirmada') // so conta reserva confirmada (pendente ainda pode ser recusada)
-      .select('quadras.id as quadra_id', 'quadras.nome as quadra_nome')
-      .count('reservas.id as total_reservas')
-      .groupBy('quadras.id', 'quadras.nome');
-
-    if (data_inicio) {
-      consulta = consulta.andWhere('reservas.data', '>=', data_inicio);
-    }
-    if (data_fim) {
-      consulta = consulta.andWhere('reservas.data', '<=', data_fim);
-    }
-
-    const resultado = await consulta;
-    return res.json(resultado);
-  } catch (erro) {
-    return next(erro);
-  }
+// Reservas confirmadas do periodo (as que contam como faturamento)
+function reservasConfirmadas(inicio, fim) {
+  return db('reservas')
+    .leftJoin('quadras', 'quadras.id', 'reservas.quadra_id')
+    .leftJoin('mensalistas', 'mensalistas.id', 'reservas.mensalista_id')
+    .where('reservas.status', 'confirmada')
+    .andWhere('reservas.data', '>=', inicio)
+    .andWhere('reservas.data', '<=', fim)
+    .select(
+      'reservas.*',
+      'quadras.nome as nome_quadra',
+      'mensalistas.nome as nome_mensalista',
+      db.raw('coalesce(mensalistas.nome, reservas.nome_visitante) as nome_cliente')
+    )
+    .orderBy([{ column: 'reservas.data' }, { column: 'reservas.hora_inicio' }]);
 }
 
-// GET /relatorios/manutencoes - soma o valor gasto com manutencao, agrupado por quadra
-async function gastoManutencao(req, res, next) {
-  try {
-    const { data_inicio, data_fim } = req.query; // periodo opcional
-
-    let consulta = db('manutencoes')
-      .join('quadras', 'quadras.id', 'manutencoes.quadra_id')
-      .select('quadras.id as quadra_id', 'quadras.nome as quadra_nome')
-      .sum('manutencoes.valor_gasto as total_gasto')
-      .count('manutencoes.id as total_manutencoes')
-      .groupBy('quadras.id', 'quadras.nome');
-
-    if (data_inicio) {
-      consulta = consulta.andWhere('manutencoes.data_inicio', '>=', data_inicio);
-    }
-    if (data_fim) {
-      consulta = consulta.andWhere('manutencoes.data_fim', '<=', data_fim);
-    }
-
-    const resultado = await consulta;
-    return res.json(resultado);
-  } catch (erro) {
-    return next(erro);
-  }
+function despesasDoPeriodo(inicio, fim) {
+  return db('despesas').where('data', '>=', inicio).andWhere('data', '<=', fim).orderBy('data');
 }
 
-// GET /relatorios/gastos-operacionais - soma as despesas (agua, luz, funcionarios...), agrupado por categoria
-async function gastoOperacional(req, res, next) {
-  try {
-    const { data_inicio, data_fim } = req.query; // periodo opcional
-
-    let consulta = db('despesas')
-      .select('categoria')
-      .sum('valor as total_gasto')
-      .count('id as total_despesas')
-      .groupBy('categoria');
-
-    if (data_inicio) {
-      consulta = consulta.andWhere('data', '>=', data_inicio);
-    }
-    if (data_fim) {
-      consulta = consulta.andWhere('data', '<=', data_fim);
-    }
-
-    const resultado = await consulta;
-    return res.json(resultado);
-  } catch (erro) {
-    return next(erro);
-  }
+// Manutencao entra no periodo pela data de inicio
+function manutencoesDoPeriodo(inicio, fim) {
+  return db('manutencoes')
+    .join('quadras', 'quadras.id', 'manutencoes.quadra_id')
+    .where('manutencoes.data_inicio', '>=', inicio)
+    .andWhere('manutencoes.data_inicio', '<=', fim)
+    .select('manutencoes.*', 'quadras.nome as nome_quadra')
+    .orderBy('manutencoes.data_inicio');
 }
 
-// GET /relatorios/resumo-financeiro - faturamento x gastos (manutencao + operacional) x lucro do periodo,
-// visao geral do negocio (nao separada por quadra, ao contrario dos relatorios acima)
-async function resumoFinanceiro(req, res, next) {
-  try {
-    const { data_inicio, data_fim } = req.query; // periodo opcional
+// Agrupa linhas por uma chave somando os campos informados
+function agrupar(linhas, chave, criar) {
+  const mapa = new Map();
+  for (const linha of linhas) {
+    const k = linha[chave];
+    if (!mapa.has(k)) {
+      mapa.set(k, criar(linha));
+    }
+    mapa.get(k).itens.push(linha);
+  }
+  return [...mapa.values()];
+}
 
-    // Soma o faturamento (reservas nao canceladas) no periodo
-    let consultaFaturamento = db('reservas').where('status', 'confirmada');
-    if (data_inicio) consultaFaturamento = consultaFaturamento.andWhere('data', '>=', data_inicio);
-    if (data_fim) consultaFaturamento = consultaFaturamento.andWhere('data', '<=', data_fim);
-    const { total_faturado: faturamento } = await consultaFaturamento.sum('valor_cobrado as total_faturado').first();
+// Resumo financeiro do periodo: faturamento x gastos x lucro
+async function calcularResumo(inicio, fim) {
+  const [reservas, despesas, manutencoes] = await Promise.all([
+    reservasConfirmadas(inicio, fim),
+    despesasDoPeriodo(inicio, fim),
+    manutencoesDoPeriodo(inicio, fim),
+  ]);
+  const faturamento = numero(reservas.reduce((s, r) => s + Number(r.valor_cobrado), 0));
+  const recebido = numero(reservas.filter((r) => r.status_pagamento === 'pago').reduce((s, r) => s + Number(r.valor_cobrado), 0));
+  const porCategoria = { agua: 0, luz: 0, funcionarios: 0, outro: 0 };
+  for (const d of despesas) {
+    porCategoria[d.categoria] = numero(porCategoria[d.categoria] + Number(d.valor));
+  }
+  const gastoManutencao = numero(manutencoes.reduce((s, m) => s + Number(m.valor_gasto), 0));
+  const gastos = numero(Object.values(porCategoria).reduce((s, v) => s + v, 0) + gastoManutencao);
 
-    // Soma o gasto com manutencao das quadras no periodo
-    let consultaManutencao = db('manutencoes');
-    if (data_inicio) consultaManutencao = consultaManutencao.andWhere('data_inicio', '>=', data_inicio);
-    if (data_fim) consultaManutencao = consultaManutencao.andWhere('data_fim', '<=', data_fim);
-    const { total_gasto: gastoManutencaoTotal } = await consultaManutencao.sum('valor_gasto as total_gasto').first();
+  return {
+    faturamento,
+    recebido,
+    a_receber: numero(faturamento - recebido),
+    total_reservas: reservas.length,
+    gasto_agua: porCategoria.agua,
+    gasto_luz: porCategoria.luz,
+    gasto_profissionais: porCategoria.funcionarios,
+    gasto_outros: porCategoria.outro,
+    gasto_manutencao: gastoManutencao,
+    gastos,
+    lucro: numero(faturamento - gastos),
+  };
+}
 
-    // Soma as despesas operacionais (agua, luz, funcionarios, outro) no periodo
-    let consultaDespesas = db('despesas');
-    if (data_inicio) consultaDespesas = consultaDespesas.andWhere('data', '>=', data_inicio);
-    if (data_fim) consultaDespesas = consultaDespesas.andWhere('data', '<=', data_fim);
-    const { total_gasto: gastoOperacionalTotal } = await consultaDespesas.sum('valor as total_gasto').first();
+// Monta os dados de um relatorio especifico
+async function montarRelatorio(tipo, inicio, fim) {
+  if (tipo === 'resumo') {
+    return calcularResumo(inicio, fim);
+  }
 
-    const totalFaturado = Number(faturamento) || 0;
-    const totalManutencao = Number(gastoManutencaoTotal) || 0;
-    const totalOperacional = Number(gastoOperacionalTotal) || 0;
+  if (tipo === 'faturamento' || tipo === 'ocupacao') {
+    const quadras = await db('quadras').orderBy('nome');
+    const reservas = await reservasConfirmadas(inicio, fim);
+    return quadras
+      .map((q) => {
+        const daQuadra = reservas.filter((r) => r.quadra_id === q.id);
+        const total = daQuadra.reduce((s, r) => s + Number(r.valor_cobrado), 0);
+        const pago = daQuadra.filter((r) => r.status_pagamento === 'pago').reduce((s, r) => s + Number(r.valor_cobrado), 0);
+        return {
+          quadra: q.nome,
+          reservas: daQuadra.length,
+          horas: numero(daQuadra.reduce((s, r) => s + horasDaReserva(r), 0)),
+          avulsas: daQuadra.filter((r) => !r.mensalista_id).length,
+          mensalistas: daQuadra.filter((r) => r.mensalista_id).length,
+          total: numero(total),
+          pago: numero(pago),
+          a_receber: numero(total - pago),
+        };
+      })
+      .filter((linha) => linha.reservas > 0 || tipo === 'ocupacao');
+  }
 
-    return res.json({
-      faturamento: totalFaturado,
-      gasto_manutencao: totalManutencao,
-      gasto_operacional: totalOperacional,
-      lucro: Number((totalFaturado - totalManutencao - totalOperacional).toFixed(2)),
+  if (tipo === 'mensalistas') {
+    const reservas = (await reservasConfirmadas(inicio, fim)).filter((r) => r.mensalista_id);
+    return agrupar(reservas, 'mensalista_id', (r) => ({ mensalista: r.nome_mensalista, itens: [] })).map((g) => {
+      const total = g.itens.reduce((s, r) => s + Number(r.valor_cobrado), 0);
+      const pago = g.itens.filter((r) => r.status_pagamento === 'pago').reduce((s, r) => s + Number(r.valor_cobrado), 0);
+      return { mensalista: g.mensalista, reservas: g.itens.length, total: numero(total), pago: numero(pago), a_receber: numero(total - pago) };
     });
+  }
+
+  if (tipo === 'reservas') {
+    const reservas = await reservasConfirmadas(inicio, fim);
+    return reservas.map((r) => ({
+      data: r.data,
+      horario: `${r.hora_inicio}-${r.hora_fim}`,
+      quadra: r.nome_quadra,
+      cliente: r.nome_cliente || '-',
+      tipo: r.mensalista_id ? 'Mensalista' : 'Avulso',
+      valor: numero(r.valor_cobrado),
+      pagamento: r.status_pagamento === 'pago' ? 'Pago' : 'Pendente',
+    }));
+  }
+
+  if (CATEGORIA_DO_TIPO[tipo]) {
+    const despesas = await despesasDoPeriodo(inicio, fim).where('categoria', CATEGORIA_DO_TIPO[tipo]);
+    return despesas.map((d) => ({ data: d.data, descricao: d.descricao || '-', valor: numero(d.valor), comprovante: Boolean(d.comprovante_url) }));
+  }
+
+  if (tipo === 'manutencoes') {
+    const manutencoes = await manutencoesDoPeriodo(inicio, fim);
+    return manutencoes.map((m) => ({
+      quadra: m.nome_quadra,
+      periodo: `${m.data_inicio} a ${m.data_fim}`,
+      tipo: m.tipo,
+      descricao: m.descricao || '-',
+      valor: numero(m.valor_gasto),
+    }));
+  }
+
+  throw new AppError(`Relatorio desconhecido: ${tipo}`, 400);
+}
+
+// GET /relatorios/completo?data_inicio=&data_fim=&tipos=resumo,faturamento,... (tipos vazio = todos)
+async function completo(req, res, next) {
+  try {
+    const { data_inicio, data_fim } = req.query;
+    dataHora.validarData(data_inicio, 'data_inicio');
+    dataHora.validarData(data_fim, 'data_fim');
+    if (data_inicio > data_fim) {
+      throw new AppError('A data inicial deve ser antes da final', 400);
+    }
+
+    const pedidos = req.query.tipos ? String(req.query.tipos).split(',').filter(Boolean) : TIPOS;
+    const desconhecido = pedidos.find((t) => !TIPOS.includes(t));
+    if (desconhecido) {
+      throw new AppError(`Relatorio desconhecido: ${desconhecido}`, 400);
+    }
+
+    await funcionarioService.gerarDespesasDoMes(); // garante a folha do mes atual antes de somar
+    const relatorios = {};
+    for (const tipo of TIPOS.filter((t) => pedidos.includes(t))) {
+      relatorios[tipo] = await montarRelatorio(tipo, data_inicio, data_fim);
+    }
+
+    const estabelecimento = await db('estabelecimentos').where({ id: 1 }).first();
+    return res.json({ estabelecimento: estabelecimento?.nome, data_inicio, data_fim, gerado_em: `${dataHora.hoje()} ${dataHora.horaAgora()}`, relatorios });
   } catch (erro) {
     return next(erro);
   }
 }
 
-// Exporta as funcoes do controller
-module.exports = { faturamento, ocupacao, gastoManutencao, gastoOperacional, resumoFinanceiro };
+module.exports = { completo, calcularResumo, TIPOS };

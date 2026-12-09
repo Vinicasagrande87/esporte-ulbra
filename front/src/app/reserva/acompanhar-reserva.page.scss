@@ -1,0 +1,127 @@
+$dourado: #e2b67a;
+
+.pagina {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 16px 16px 40px;
+}
+
+.destaque {
+  text-align: center;
+  margin-bottom: 16px;
+
+  h1 {
+    margin: 8px 0;
+    font-size: 1.5rem;
+  }
+
+  p {
+    color: var(--ion-color-medium);
+    margin: 0;
+  }
+}
+
+.status {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  margin-bottom: 14px;
+  border: 1px solid;
+
+  strong {
+    font-size: 1.1rem;
+  }
+
+  &.status-pendente {
+    border-color: var(--ion-color-warning);
+    background: rgba(var(--ion-color-warning-rgb), 0.12);
+  }
+
+  &.status-confirmada {
+    border-color: var(--ion-color-success);
+    background: rgba(var(--ion-color-success-rgb), 0.14);
+  }
+
+  &.status-cancelada {
+    border-color: var(--ion-color-danger);
+    background: rgba(var(--ion-color-danger-rgb), 0.12);
+  }
+}
+
+.cartao {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(5, 56, 48, 0.55);
+  border: 1px solid rgba(226, 182, 122, 0.35);
+  margin-bottom: 14px;
+
+  p {
+    margin: 3px 0;
+  }
+
+  h2 {
+    font-size: 1.05rem;
+    margin: 0 0 8px;
+  }
+
+  ol {
+    padding-left: 20px;
+    margin: 0 0 12px;
+
+    li {
+      margin-bottom: 8px;
+    }
+  }
+
+  .quadra {
+    font-weight: 700;
+    font-size: 1.1rem;
+  }
+
+  .quando {
+    color: $dourado;
+  }
+
+  .valor {
+    font-weight: 700;
+    margin-top: 8px;
+  }
+}
+
+.pix {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+
+  code {
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.25);
+    word-break: break-all;
+  }
+}
+
+.desistir {
+  text-align: center;
+
+  p {
+    margin: 4px 0;
+  }
+}
+
+.dica {
+  color: var(--ion-color-medium);
+  text-align: center;
+
+  a {
+    color: $dourado;
+  }
+}
+
+.erro {
+  color: #ffb4b4;
+}

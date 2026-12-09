@@ -14,6 +14,25 @@ const origensPermitidas = process.env.CORS_ORIGIN?.split(',').map((origem) => or
 app.use(cors(origensPermitidas?.length ? { origin: origensPermitidas } : undefined));
 app.use(express.json()); // faz o parse automatico do corpo das requisicoes em JSON
 
+// Na Vercel, aplica as migrations pendentes antes da primeira requisicao de cada instancia: assim
+// um deploy com mudanca de banco nao depende de ninguem rodar "npm run migrate" a mao. O knex usa
+// uma tabela de trava, entao duas instancias subindo juntas nao aplicam a mesma migration duas vezes.
+if (process.env.VERCEL) {
+  const db = require('./db');
+  let migracao = null;
+  app.use(async (req, res, next) => {
+    try {
+      migracao = migracao || db.migrate.latest();
+      await migracao;
+      return next();
+    } catch (erro) {
+      migracao = null; // tenta de novo na proxima requisicao
+      console.error('Falha ao aplicar migrations', erro);
+      return res.status(503).json({ erro: 'Servico temporariamente indisponivel' });
+    }
+  });
+}
+
 // Serve os comprovantes de despesa (PDF/foto da conta) enviados via upload
 app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 

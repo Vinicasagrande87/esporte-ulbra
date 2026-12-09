@@ -44,7 +44,9 @@ describe('Vitrine publica de quadras (sem login)', () => {
       .query({ quadra_id: quadra.id, data: '2099-06-10' });
 
     expect(resposta.status).toBe(200);
-    expect(resposta.body.ocupados).toEqual([]);
+    expect(resposta.body.aberto).toBe(true);
+    expect(resposta.body.slots).toHaveLength(16); // 07:00 as 23:00, de hora em hora
+    expect(resposta.body.slots[0]).toMatchObject({ hora_inicio: '07:00', hora_fim: '08:00', valor: 100, livre: true });
     expect(resposta.body.emManutencao).toBe(false);
   });
 
@@ -56,9 +58,9 @@ describe('Vitrine publica de quadras (sem login)', () => {
 });
 
 describe('Gerenciamento de quadras restrito ao admin', () => {
-  it('cliente logado (nao admin) nao pode criar quadra', async () => {
-    const cliente = await criarUsuario({ role: 'cliente' });
-    const token = gerarTokenTeste(cliente);
+  it('funcionario (nao admin) nao pode criar quadra', async () => {
+    const funcionario = await criarUsuario({ role: 'funcionario' });
+    const token = gerarTokenTeste(funcionario);
 
     const resposta = await request(app)
       .post('/api/quadras')
@@ -68,10 +70,10 @@ describe('Gerenciamento de quadras restrito ao admin', () => {
     expect(resposta.status).toBe(403);
   });
 
-  it('cliente logado (nao admin) nao pode desativar quadra', async () => {
-    const cliente = await criarUsuario({ role: 'cliente' });
+  it('funcionario (nao admin) nao pode desativar quadra', async () => {
+    const funcionario = await criarUsuario({ role: 'funcionario' });
     const quadra = await criarQuadra();
-    const token = gerarTokenTeste(cliente);
+    const token = gerarTokenTeste(funcionario);
 
     const resposta = await request(app).delete(`/api/quadras/${quadra.id}`).set('Authorization', `Bearer ${token}`);
 
@@ -82,10 +84,8 @@ describe('Gerenciamento de quadras restrito ao admin', () => {
 
   it('admin desativa uma quadra e ela deixa de aceitar novas reservas (regra de negocio 1)', async () => {
     const admin = await criarUsuario({ role: 'admin' });
-    const cliente = await criarUsuario({ role: 'cliente' });
     const quadra = await criarQuadra();
     const tokenAdmin = gerarTokenTeste(admin);
-    const tokenCliente = gerarTokenTeste(cliente);
 
     const desativacao = await request(app).delete(`/api/quadras/${quadra.id}`).set('Authorization', `Bearer ${tokenAdmin}`);
     expect(desativacao.status).toBe(204);
@@ -95,9 +95,8 @@ describe('Gerenciamento de quadras restrito ao admin', () => {
     expect(detalhe.body.ativa).toBeFalsy();
 
     const tentativaReserva = await request(app)
-      .post('/api/reservas')
-      .set('Authorization', `Bearer ${tokenCliente}`)
-      .send({ quadra_id: quadra.id, data: '2099-06-10', hora_inicio: '10:00', hora_fim: '11:00' });
+      .post('/api/reservas/publica')
+      .send({ quadra_id: quadra.id, data: '2099-06-10', hora_inicio: '10:00', hora_fim: '11:00', nome: 'Maria Silva', telefone: '51999998888' });
 
     expect(tentativaReserva.status).toBe(400);
   });

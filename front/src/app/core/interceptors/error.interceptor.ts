@@ -15,7 +15,7 @@ export const errorInterceptor: HttpInterceptorFn = (requisicao, proximo) => {
       // 401 = token invalido ou expirado: desloga o usuario e manda de volta para o login
       if (erro.status === 401) {
         authService.logout(); // limpa a sessao local, que ja nao vale mais
-        router.navigate(['/login']); // volta o usuario para a tela de login
+        router.navigate(['/admin/login']); // volta o usuario para a tela de login da equipe
       }
       return throwError(() => erro); // repassa o erro para quem chamou tratar (ex: exibir um toast)
     })

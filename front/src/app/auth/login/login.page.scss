@@ -1,17 +1,39 @@
 .tela-login {
-  max-width: 420px; // limita a largura em telas grandes (desktop), mantendo o formulario legivel
-  margin: 0 auto; // centraliza o bloco horizontalmente
+  max-width: 400px; // limita a largura no desktop, mantendo o formulario legivel
+  margin: 0 auto;
+  padding-top: 8vh;
+  text-align: center;
+
+  .logo {
+    display: block;
+    width: 56px;
+    height: 56px;
+    margin: 0 auto 8px;
+  }
 
   h1 {
-    margin-top: 2rem;
+    margin: 0 0 4px;
+  }
+
+  .subtitulo {
+    color: var(--ion-color-medium);
+    margin: 0 0 20px;
+  }
+
+  form {
+    text-align: left;
   }
 }
 
 .mensagem-erro {
-  color: var(--ion-color-danger); // usa a cor de erro padrao do tema Ionic
+  color: #ffb4b4;
 }
 
-.link-cadastro {
-  text-align: center;
-  margin-top: 1.5rem;
+.voltar-site {
+  margin-top: 24px;
+
+  a {
+    color: var(--ion-color-medium);
+    text-decoration: none;
+  }
 }

@@ -1,0 +1,49 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start"><ion-menu-button></ion-menu-button></ion-buttons>
+    <ion-title>Relatórios (PDF)</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <div class="conteudo">
+    <div class="titulo-secao"><h2>1. Período</h2></div>
+    <div class="cartao">
+      <div class="grade-formulario">
+        <label class="campo-nativo">De <input type="date" [(ngModel)]="dataInicio" /></label>
+        <label class="campo-nativo">Até <input type="date" [(ngModel)]="dataFim" [min]="dataInicio" /></label>
+      </div>
+      <div class="linha-acoes">
+        <ion-button size="small" fill="outline" (click)="esteMes()">Este mês</ion-button>
+        <ion-button size="small" fill="outline" (click)="mesPassado()">Mês passado</ion-button>
+        <ion-button size="small" fill="outline" (click)="esteAno()">Este ano</ion-button>
+      </div>
+    </div>
+
+    <div class="titulo-secao">
+      <h2>2. Quais relatórios</h2>
+      <div>
+        <ion-button size="small" fill="clear" (click)="todos(true)">Marcar todos</ion-button>
+        <ion-button size="small" fill="clear" (click)="todos(false)">Desmarcar todos</ion-button>
+      </div>
+    </div>
+    <div class="cartao">
+      <ion-list lines="none">
+        @for (tipo of tipos; track tipo) {
+          <ion-item>
+            <ion-checkbox [checked]="escolhidos().has(tipo)" (ionChange)="alternar(tipo)" labelPlacement="end" justify="start">{{ nomes[tipo] }}</ion-checkbox>
+          </ion-item>
+        }
+      </ion-list>
+    </div>
+
+    @if (erro()) {
+      <p class="erro">{{ erro() }}</p>
+    }
+    <ion-button expand="block" (click)="gerar()" [disabled]="gerando() || escolhidos().size === 0 || !dataInicio || !dataFim">
+      <ion-icon slot="start" name="document-text-outline"></ion-icon>
+      {{ gerando() ? 'Gerando...' : 'Gerar PDF (' + escolhidos().size + ' relatório' + (escolhidos().size === 1 ? '' : 's') + ')' }}
+    </ion-button>
+    <p class="explicacao">Faturamento considera só reservas <strong>confirmadas</strong> com data dentro do período.</p>
+  </div>
+</ion-content>

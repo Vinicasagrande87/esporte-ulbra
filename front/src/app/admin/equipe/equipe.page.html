@@ -1,0 +1,81 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start"><ion-menu-button></ion-menu-button></ion-buttons>
+    <ion-title>Equipe e acessos</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <div class="conteudo">
+    <p class="explicacao">
+      <strong>Funcionário</strong>: vê o painel, a agenda e os mensalistas — confirma, lança, edita e cancela reservas.
+      Não vê valores do mês, preços, horários, despesas, relatórios nem esta tela.<br />
+      <strong>Administrador</strong>: acesso total.
+    </p>
+
+    @if (mensagem()) {
+      <p class="sucesso">{{ mensagem() }}</p>
+    }
+    @if (erro()) {
+      <p class="erro">{{ erro() }}</p>
+    }
+
+    <div class="titulo-secao"><h2>Novo acesso</h2></div>
+    <div class="cartao">
+      <div class="grade-formulario">
+        <label class="campo-nativo">Nome <input [(ngModel)]="form.nome" /></label>
+        <label class="campo-nativo">Email (login) <input type="email" [(ngModel)]="form.email" /></label>
+        <label class="campo-nativo">Senha inicial (mín. 8 caracteres) <input type="text" [(ngModel)]="form.senha" autocomplete="new-password" /></label>
+        <label class="campo-nativo">
+          Papel
+          <select [(ngModel)]="form.role">
+            <option value="funcionario">Funcionário (só reservas)</option>
+            <option value="admin">Administrador (tudo)</option>
+          </select>
+        </label>
+      </div>
+      <ion-button (click)="criar()" [disabled]="!form.nome || !form.email || form.senha.length < 8">Criar acesso</ion-button>
+    </div>
+
+    <div class="titulo-secao"><h2>Acessos cadastrados</h2></div>
+    <div class="rolagem-horizontal">
+      <table class="tabela">
+        <thead>
+          <tr><th>Nome</th><th>Email</th><th>Papel</th><th>Situação</th><th></th></tr>
+        </thead>
+        <tbody>
+          @for (u of usuarios(); track u.id) {
+            <tr>
+              <td>{{ u.nome }}{{ u.id === usuarioLogado()?.id ? ' (você)' : '' }}</td>
+              <td>{{ u.email }}</td>
+              <td class="campo-nativo">
+                <select [ngModel]="u.role" (ngModelChange)="trocarPapel(u, $event)" [disabled]="u.id === usuarioLogado()?.id">
+                  <option value="funcionario">Funcionário</option>
+                  <option value="admin">Administrador</option>
+                </select>
+              </td>
+              <td><span class="selo" [class.confirmada]="u.ativo" [class.inativo]="!u.ativo">{{ u.ativo ? 'Ativo' : 'Desativado' }}</span></td>
+              <td>
+                <ion-button fill="clear" size="small" (click)="redefinindo.set(u); novaSenha = ''">Redefinir senha</ion-button>
+                @if (u.id !== usuarioLogado()?.id) {
+                  <ion-button fill="clear" size="small" [color]="u.ativo ? 'danger' : 'success'" (click)="alternarAtivo(u)">{{ u.ativo ? 'Desativar' : 'Reativar' }}</ion-button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (redefinindo(); as u) {
+      <div class="cartao">
+        <p>Nova senha para <strong>{{ u.nome }}</strong>:</p>
+        <label class="campo-nativo">Senha (mín. 8 caracteres) <input type="text" [(ngModel)]="novaSenha" autocomplete="new-password" /></label>
+        <div class="linha-acoes">
+          <ion-button size="small" (click)="salvarSenha()" [disabled]="novaSenha.length < 8">Salvar senha</ion-button>
+          <ion-button size="small" fill="clear" (click)="redefinindo.set(null)">Cancelar</ion-button>
+        </div>
+      </div>
+    }
+  </div>
+</ion-content>

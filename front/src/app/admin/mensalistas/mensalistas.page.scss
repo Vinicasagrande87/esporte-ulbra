@@ -1,0 +1,107 @@
+$dourado: #e2b67a;
+
+.navegacao-mes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 14px;
+
+  strong {
+    min-width: 150px;
+    text-align: center;
+    text-transform: capitalize;
+  }
+
+  .espaco {
+    flex: 1;
+  }
+}
+
+.lista {
+  margin-top: 16px;
+}
+
+.mensalista {
+  &.inativo {
+    opacity: 0.6;
+  }
+
+  .cabeca {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .secundaria {
+    margin: 2px 0 0;
+    color: var(--ion-color-medium);
+    font-size: 0.88rem;
+  }
+
+  .valores {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    font-size: 0.85rem;
+    color: var(--ion-color-medium);
+
+    strong {
+      color: $dourado;
+      font-size: 1.05rem;
+    }
+
+    .a-receber {
+      color: var(--ion-color-warning);
+    }
+
+    .pago {
+      color: var(--ion-color-success);
+    }
+  }
+}
+
+.calendario {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  max-width: 460px;
+  margin: 0 auto 16px;
+
+  button {
+    font: inherit;
+    border-radius: 10px;
+    border: 1px solid rgba(226, 182, 122, 0.3);
+    background: rgba(5, 56, 48, 0.55);
+    color: #fff;
+    cursor: pointer;
+  }
+
+  .cabeca-dia {
+    padding: 6px 0;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    color: $dourado;
+    background: transparent;
+  }
+
+  .dia {
+    aspect-ratio: 1;
+    font-weight: 600;
+
+    &.vazio {
+      visibility: hidden;
+    }
+
+    &.passado {
+      opacity: 0.3;
+      cursor: default;
+    }
+
+    &.marcado {
+      background: $dourado;
+      border-color: $dourado;
+      color: #053830;
+    }
+  }
+}

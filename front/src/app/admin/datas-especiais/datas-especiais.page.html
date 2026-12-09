@@ -1,0 +1,66 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start"><ion-menu-button></ion-menu-button></ion-buttons>
+    <ion-title>Feriados e datas especiais</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <div class="conteudo">
+    <p class="explicacao">
+      Feche o complexo num feriado, ou mude o horário só em um dia (ex: véspera de Natal até as 14h). Isso vale mais que o
+      horário normal da semana. Reservas que já existiam nessa data não são canceladas automaticamente — confira a agenda.
+    </p>
+
+    <div class="cartao">
+      <div class="grade-formulario">
+        <label class="campo-nativo">Data <input type="date" [min]="hoje" [(ngModel)]="form.data" /></label>
+        <label class="campo-nativo">
+          Quadras
+          <select [(ngModel)]="form.quadraId">
+            <option [ngValue]="null">Todas as quadras</option>
+            @for (q of quadras(); track q.id) {
+              <option [ngValue]="q.id">{{ q.nome }}</option>
+            }
+          </select>
+        </label>
+        <label class="campo-nativo">
+          O que acontece
+          <select [(ngModel)]="form.fechado">
+            <option [ngValue]="true">Fechado o dia todo</option>
+            <option [ngValue]="false">Horário diferente</option>
+          </select>
+        </label>
+        @if (!form.fechado) {
+          <label class="campo-nativo">Abre <select [(ngModel)]="form.abertura">@for (h of horarios; track h) { <option [value]="h">{{ h }}</option> }</select></label>
+          <label class="campo-nativo">Fecha <select [(ngModel)]="form.fechamento">@for (h of horarios; track h) { <option [value]="h">{{ h }}</option> }</select></label>
+        }
+        <label class="campo-nativo">Motivo (aparece no site) <input [(ngModel)]="form.motivo" placeholder="Ex: Feriado de Natal" maxlength="100" /></label>
+      </div>
+      @if (erro()) {
+        <p class="erro">{{ erro() }}</p>
+      }
+      <ion-button (click)="salvar()" [disabled]="!form.data">Salvar data especial</ion-button>
+    </div>
+
+    <div class="titulo-secao"><h2>Próximas datas especiais</h2></div>
+    <table class="tabela">
+      <thead>
+        <tr><th>Data</th><th>Quadras</th><th>Situação</th><th>Motivo</th><th></th></tr>
+      </thead>
+      <tbody>
+        @for (e of excecoes(); track e.id) {
+          <tr>
+            <td>{{ dataCurta(e.data) }}</td>
+            <td>{{ e.nome_quadra || 'Todas' }}</td>
+            <td>{{ e.fechado ? 'Fechado' : e.hora_abertura + '–' + e.hora_fechamento }}</td>
+            <td>{{ e.motivo || '-' }}</td>
+            <td><ion-button fill="clear" color="danger" size="small" (click)="remover(e)"><ion-icon slot="icon-only" name="trash-outline"></ion-icon></ion-button></td>
+          </tr>
+        } @empty {
+          <tr><td colspan="5" class="vazio">Nenhuma data especial cadastrada.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</ion-content>

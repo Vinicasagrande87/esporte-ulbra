@@ -1,26 +1,31 @@
-// Rotas de reservas avulsas (a agenda). So a disponibilidade e publica (a vitrine do site mostra
-// livre/ocupado sem login); reservar exige conta, e a reserva do cliente aguarda o admin confirmar.
+// Rotas de reservas. Publicas: ver a grade de horarios/valores, pedir reserva com nome e telefone e
+// acompanhar/cancelar pelo link. O resto e da equipe (admin e funcionarios).
 const express = require('express'); // framework de rotas HTTP
-const reservaController = require('../controllers/reservaController'); // logica da agenda
+const reservaController = require('../controllers/reservaController');
 const auth = require('../middlewares/auth'); // exige token valido
 const authOpcional = require('../middlewares/authOpcional'); // preenche req.usuario se vier token, mas nao exige
-const isAdmin = require('../middlewares/isAdmin'); // exige papel admin
+const isEquipe = require('../middlewares/isEquipe'); // admin ou funcionario
 
-const router = express.Router(); // roteador isolado deste recurso
+const router = express.Router();
 
-// Publica: qualquer um ve os horarios livres/ocupados. Com token, o dono/admin recebem mais detalhes.
-router.get('/disponibilidade', authOpcional, reservaController.disponibilidade);
+// Publicas
+router.get('/disponibilidade', authOpcional, reservaController.disponibilidade); // equipe recebe os detalhes
+router.post('/publica', reservaController.criarPublica); // cliente avulso: nasce pendente
+router.get('/publica/:codigo', reservaController.buscarPublica); // link de acompanhamento
+router.patch('/publica/:codigo/cancelar', reservaController.cancelarPublica); // cliente desiste (so pendente)
 
-// A partir daqui, exige login
-router.post('/', auth, reservaController.criar); // cliente: nasce pendente; admin: nasce confirmada
-router.get('/', auth, reservaController.listar); // admin ve todas, cliente ve so as proprias (logica no controller)
-router.patch('/:id/confirmar', auth, isAdmin, reservaController.confirmar); // so admin confirma reserva pendente
-router.patch('/:id/cancelar', auth, reservaController.cancelar); // dono da reserva ou admin cancela (admin: recusar)
-router.patch('/:id/pagamento', auth, isAdmin, reservaController.atualizarPagamento); // so admin marca pagamento
+// Equipe
+router.use(auth, isEquipe);
+router.get('/', reservaController.listar);
+router.get('/agenda', reservaController.agenda); // grade do dia com todas as quadras
+router.get('/nao-visualizadas/contagem', reservaController.contarNaoVisualizadas);
+router.get('/nao-visualizadas', reservaController.listarNaoVisualizadas);
+router.patch('/marcar-visualizadas', reservaController.marcarVisualizadas);
+router.post('/', reservaController.criar); // ja nasce confirmada
+router.post('/lote', reservaController.criarLote); // varias datas de um mensalista
+router.patch('/:id', reservaController.atualizar);
+router.patch('/:id/confirmar', reservaController.confirmar);
+router.patch('/:id/cancelar', reservaController.cancelar);
+router.patch('/:id/pagamento', reservaController.atualizarPagamento);
 
-// Aviso de novas reservas (sino no topo das telas do admin): so o admin usa
-router.get('/nao-visualizadas/contagem', auth, isAdmin, reservaController.contarNaoVisualizadas);
-router.get('/nao-visualizadas', auth, isAdmin, reservaController.listarNaoVisualizadas);
-router.patch('/marcar-visualizadas', auth, isAdmin, reservaController.marcarVisualizadas);
-
-module.exports = router; // exporta o roteador
+module.exports = router;

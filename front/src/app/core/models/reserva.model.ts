@@ -1,44 +1,111 @@
 // Situacao da reserva na agenda
 export type StatusReserva = 'pendente' | 'confirmada' | 'cancelada';
 
-// Situacao do pagamento (controle manual, sem gateway por enquanto)
+// Situacao do pagamento (controle manual, sem gateway)
 export type StatusPagamento = 'pendente' | 'pago';
 
-// Representa uma reserva (avulsa ou gerada por uma recorrencia) na tabela "reservas"
+// Reserva completa, como a equipe ve (com o nome/telefone do cliente avulso ou do mensalista)
 export interface Reserva {
-  id: number; // identificador unico
-  quadra_id: number; // quadra reservada
-  usuario_id: number | null; // cliente dono da reserva (null so em reservas antigas de visitante)
-  recorrencia_id: number | null; // preenchido quando a reserva veio de um horario fixo
-  nome_visitante?: string | null; // reservas antigas, de quando dava para reservar sem login
-  telefone_visitante?: string | null;
-  nome_usuario?: string | null; // vem do join com usuarios (admin ve quem reservou)
-  telefone_usuario?: string | null;
-  email_usuario?: string | null;
-  nome_quadra?: string | null; // vem do join com quadras (listagem)
-  data: string; // formato YYYY-MM-DD
-  hora_inicio: string; // formato HH:mm
-  hora_fim: string; // formato HH:mm
-  status: StatusReserva; // situacao da reserva
-  status_pagamento: StatusPagamento; // situacao do pagamento
-  forma_pagamento?: string; // ex: "dinheiro", "pix", "cartao"
-  valor_cobrado: number; // valor calculado no momento da criacao
-  valor_sinal: number; // valor antecipado a pagar para o admin confirmar (0 = sem sinal)
+  id: number;
+  quadra_id: number;
+  mensalista_id: number | null; // preenchido = reserva de mensalista
+  nome_visitante: string | null; // cliente avulso
+  telefone_visitante: string | null;
+  nome_cliente: string | null; // avulso ou mensalista, ja resolvido pela API
+  telefone_cliente: string | null;
+  nome_quadra: string | null;
+  tipo_esporte?: string | null;
+  data: string; // YYYY-MM-DD
+  hora_inicio: string; // HH:mm
+  hora_fim: string; // HH:mm
+  status: StatusReserva;
+  status_pagamento: StatusPagamento;
+  forma_pagamento?: string | null;
+  valor_cobrado: number;
+  valor_sinal: number;
+  codigo: string | null; // link de acompanhamento do cliente
+  motivo_cancelamento?: string | null;
+  observacao?: string | null;
+  created_at?: string;
 }
 
-// Dados enviados ao criar uma nova reserva avulsa
-export interface NovaReserva {
-  quadra_id: number; // quadra a ser reservada
-  data: string; // formato YYYY-MM-DD
-  hora_inicio: string; // formato HH:mm
-  hora_fim: string; // formato HH:mm
-  usuario_id?: number; // so preenchido quando o admin reserva em nome de outro usuario
+// O que o cliente avulso ve da propria reserva (pelo link /reserva/:codigo)
+export interface ReservaPublica {
+  codigo: string;
+  nome_quadra: string;
+  tipo_esporte: string;
+  nome_cliente: string;
+  data: string;
+  hora_inicio: string;
+  hora_fim: string;
+  status: StatusReserva;
+  motivo_cancelamento: string | null;
+  valor_cobrado: number;
+  valor_sinal: number;
 }
 
-// Resposta da consulta de disponibilidade de uma quadra em um dia especifico
+// Pedido de reserva feito pelo site
+export interface NovaReservaPublica {
+  quadra_id: number;
+  data: string;
+  hora_inicio: string;
+  hora_fim: string;
+  nome: string;
+  telefone: string;
+}
+
+// Reserva lancada pela equipe: avulsa (nome/telefone) ou de mensalista
+export interface NovaReservaEquipe {
+  quadra_id: number;
+  data: string;
+  hora_inicio: string;
+  hora_fim: string;
+  nome?: string;
+  telefone?: string;
+  mensalista_id?: number | null;
+  valor_cobrado?: number | null; // vazio = calcula pela tabela de precos
+  observacao?: string;
+}
+
+// Um horario de 1h na grade de um dia
+export interface SlotHorario {
+  hora_inicio: string;
+  hora_fim: string;
+  valor: number;
+  passado: boolean;
+  livre?: boolean; // so na disponibilidade publica
+  status?: StatusReserva | null;
+  reserva?: Reserva | null; // so para a equipe
+}
+
+// Resposta da disponibilidade de uma quadra num dia
 export interface Disponibilidade {
-  // Reservas que ja ocupam horarios naquele dia. Para reservas de outras pessoas (sem ser admin)
-  // a API manda so hora_inicio/hora_fim/status, sem dados pessoais.
-  ocupados: (Partial<Reserva> & Pick<Reserva, 'hora_inicio' | 'hora_fim' | 'status'>)[];
-  emManutencao: boolean; // true quando o dia inteiro esta bloqueado por manutencao
+  aberto: boolean;
+  abertura: string | null;
+  fechamento: string | null;
+  motivo: string | null; // por que esta fechado (feriado, manutencao...)
+  emManutencao: boolean;
+  slots: SlotHorario[];
+}
+
+// Uma coluna (quadra) da agenda em grade da equipe
+export interface ColunaAgenda {
+  quadra: { id: number; nome: string; tipo_esporte: string };
+  aberto: boolean;
+  abertura: string | null;
+  fechamento: string | null;
+  motivo: string | null;
+  slots: SlotHorario[];
+  reservas: Reserva[];
+}
+
+export interface AgendaDia {
+  data: string;
+  colunas: ColunaAgenda[];
+}
+
+// Resultado da reserva de varias datas de um mensalista
+export interface ResultadoLote {
+  criadas: Reserva[];
+  puladas: { data: string; motivo: string }[];
 }

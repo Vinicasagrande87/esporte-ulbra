@@ -1,17 +1,16 @@
-// Guard funcional: bloqueia o acesso a rotas que exigem login
+// Guard funcional: a area /admin exige um usuario da equipe logado (admin ou funcionario)
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 
-// Retorna true para liberar a navegacao, ou redireciona para o login caso contrario
-export const authGuard: CanActivateFn = () => {
-  const authService = inject(AuthService); // servico que sabe se ha uma sessao ativa
-  const router = inject(Router); // roteador, para redirecionar quando bloquear
+export const authGuard: CanActivateFn = (_rota, estado) => {
+  const authService = inject(AuthService);
+  const router = inject(Router);
 
   if (authService.estaLogado()) {
-    return true; // usuario logado, pode acessar a rota
+    return true;
   }
 
-  router.navigate(['/login']); // usuario nao logado, manda para o login
-  return false; // bloqueia a navegacao original
+  // Sem login: vai para o login da equipe e volta para a pagina pedida depois de entrar
+  return router.createUrlTree(['/admin/login'], { queryParams: { voltar: estado.url } });
 };

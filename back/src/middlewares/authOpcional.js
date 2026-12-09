@@ -1,33 +1,19 @@
-// Middleware de autenticacao OPCIONAL: se vier um token valido, preenche req.usuario
+// Middleware de autenticacao OPCIONAL: se vier um token valido da equipe, preenche req.usuario
 // (igual o middleware "auth"); se nao vier token nenhum, so segue em frente sem erro.
-// Usado em rotas que qualquer visitante pode acessar, mas que se comportam diferente
-// quando quem está fazendo a chamada esta logado (ex: reservar sem precisar de conta).
-const jwt = require('jsonwebtoken');
+// Usado em rotas publicas que mostram mais detalhes quando quem chama e da equipe
+// (ex: a agenda de uma quadra mostra nome/telefone de quem reservou so para a equipe).
+const auth = require('./auth');
 
-function authOpcional(req, res, next) {
-  const cabecalho = req.headers.authorization; // "Bearer <token>", se existir
-
-  if (!cabecalho) {
-    return next(); // visitante sem login: segue sem req.usuario
-  }
-
-  const [, token] = cabecalho.split(' ');
-  if (!token) {
-    return next(); // cabecalho mal formatado: trata como visitante, nao bloqueia
-  }
-
+async function authOpcional(req, res, next) {
   try {
-    const payload = jwt.verify(token, process.env.JWT_SECRET); // valida o token, se veio um
-    req.usuario = {
-      id: payload.id,
-      role: payload.role,
-      estabelecimento_id: payload.estabelecimento_id,
-    };
+    const payload = auth.lerToken(req);
+    if (payload) {
+      req.usuario = (await auth.carregarUsuario(payload)) || undefined; // token sem acesso: trata como visitante
+    }
+    return next();
   } catch (erro) {
-    // token invalido/expirado: trata como visitante sem login em vez de bloquear a requisicao
+    return next(erro);
   }
-
-  return next();
 }
 
 module.exports = authOpcional;

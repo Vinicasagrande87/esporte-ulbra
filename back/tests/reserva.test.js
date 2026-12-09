@@ -1,4 +1,5 @@
-// Testes das regras de negocio da agenda (conflito de horario, manutencao, permissao de cancelamento)
+// Testes das regras de negocio da agenda: reserva publica (nome/telefone), equipe, mensalistas,
+// horario de funcionamento, faixas de preco, expiracao de pendentes e historico
 const request = require('supertest'); // simula requisicoes HTTP contra o app
 const app = require('../src/app'); // aplicacao Express configurada
 const {
@@ -8,624 +9,311 @@ const {
   criarEstabelecimento,
   criarUsuario,
   criarQuadra,
+  criarMensalista,
   gerarTokenTeste,
-} = require('./setup'); // helpers de teste
+} = require('./setup');
 
-// Data fixa no futuro para as reservas de teste nao virarem "passado" com o tempo
+// Data fixa no futuro para as reservas de teste nao virarem "passado" com o tempo (2099-06-10 e quarta)
 const DATA_FUTURA = '2099-06-10';
+const CLIENTE = { nome: 'Maria da Silva', telefone: '(51) 99999-8888' };
+
+// Pede uma reserva pelo site (sem login)
+function reservarPeloSite(dados) {
+  return request(app).post('/api/reservas/publica').send({ ...CLIENTE, ...dados });
+}
 
 beforeAll(async () => {
-  await prepararBanco(); // aplica as migrations no banco de teste
+  await prepararBanco();
 });
 
 beforeEach(async () => {
-  await limparBanco(); // comeca cada teste com o banco zerado
-  await criarEstabelecimento(); // recria o estabelecimento base
+  await limparBanco();
+  await criarEstabelecimento();
 });
 
 afterAll(async () => {
-  await db.destroy(); // fecha a conexao com o banco ao final dos testes
+  await db.destroy();
 });
 
-describe('POST /api/reservas', () => {
-  it('cria uma reserva avulsa com sucesso', async () => {
-    const cliente = await criarUsuario({ role: 'cliente' }); // usuario que vai reservar
-    const quadra = await criarQuadra({ valor_hora: 100 }); // quadra de teste com valor_hora = 100
-    const token = gerarTokenTeste(cliente); // token de autenticacao do cliente
-
-    const resposta = await request(app)
-      .post('/api/reservas')
-      .set('Authorization', `Bearer ${token}`)
-      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '10:00', hora_fim: '11:00' });
-
-    expect(resposta.status).toBe(201); // 201 = reserva criada
-    expect(resposta.body.valor_cobrado).toBe(100); // 1 hora inteira ao valor_hora da quadra
-  });
-
-  it('reserva do cliente nasce pendente, com o sinal calculado pelo % do estabelecimento', async () => {
-    await db('estabelecimentos').where({ id: 1 }).update({ percentual_sinal: 30 }); // sinal de 30%
-    const cliente = await criarUsuario({ role: 'cliente' });
+describe('Reserva pelo site (cliente avulso, sem conta)', () => {
+  it('cria reserva pendente com nome/telefone, valor e sinal, e devolve o codigo do link', async () => {
+    await db('estabelecimentos').where({ id: 1 }).update({ percentual_sinal: 30 });
     const quadra = await criarQuadra({ valor_hora: 100 });
 
-    const resposta = await request(app)
-      .post('/api/reservas')
-      .set('Authorization', `Bearer ${gerarTokenTeste(cliente)}`)
-      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '10:00', hora_fim: '12:00' });
+    const resposta = await reservarPeloSite({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '10:00', hora_fim: '12:00' });
 
     expect(resposta.status).toBe(201);
-    expect(resposta.body.status).toBe('pendente'); // aguarda o admin confirmar
-    expect(resposta.body.valor_cobrado).toBe(200); // 2h x 100
-    expect(resposta.body.valor_sinal).toBe(60); // 30% de 200
+    expect(resposta.body).toMatchObject({ status: 'pendente', valor_cobrado: 200, valor_sinal: 60, nome_cliente: 'Maria da Silva' });
+    expect(resposta.body.codigo).toMatch(/^[0-9a-f]{12}$/);
+
+    const noBanco = await db('reservas').first();
+    expect(noBanco.telefone_visitante).toBe('51999998888'); // so digitos
   });
 
-  it('reserva criada pelo admin ja nasce confirmada', async () => {
-    const admin = await criarUsuario({ role: 'admin' });
-    const cliente = await criarUsuario({ role: 'cliente' });
+  it('exige nome completo e telefone com DDD', async () => {
     const quadra = await criarQuadra();
+    const base = { quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '10:00', hora_fim: '11:00' };
 
-    const resposta = await request(app)
-      .post('/api/reservas')
-      .set('Authorization', `Bearer ${gerarTokenTeste(admin)}`)
-      .send({ quadra_id: quadra.id, usuario_id: cliente.id, data: DATA_FUTURA, hora_inicio: '10:00', hora_fim: '11:00' });
-
-    expect(resposta.status).toBe(201);
-    expect(resposta.body.status).toBe('confirmada');
-    expect(resposta.body.usuario_id).toBe(cliente.id); // reservou em nome do cliente
+    expect((await reservarPeloSite({ ...base, nome: 'Maria' })).status).toBe(400);
+    expect((await reservarPeloSite({ ...base, telefone: '9999' })).status).toBe(400);
   });
 
-  it('rejeita reserva sem login (reservar exige cadastro)', async () => {
+  it('acompanha e cancela pelo link enquanto esta pendente', async () => {
     const quadra = await criarQuadra();
+    const criada = await reservarPeloSite({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '10:00', hora_fim: '11:00' });
 
-    const resposta = await request(app)
-      .post('/api/reservas')
-      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '10:00', hora_fim: '11:00', nome: 'Maria' });
+    const consulta = await request(app).get(`/api/reservas/publica/${criada.body.codigo}`);
+    expect(consulta.status).toBe(200);
+    expect(consulta.body.status).toBe('pendente');
+    expect(consulta.body.telefone_visitante).toBeUndefined(); // o link nao expoe dados internos
 
-    expect(resposta.status).toBe(401);
+    const cancelada = await request(app).patch(`/api/reservas/publica/${criada.body.codigo}/cancelar`);
+    expect(cancelada.status).toBe(200);
+    expect(cancelada.body.status).toBe('cancelada');
+
+    // o horario volta a ficar livre e pode ser reservado de novo (nao bate no indice unico)
+    const denovo = await reservarPeloSite({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '10:00', hora_fim: '11:00' });
+    expect(denovo.status).toBe(201);
   });
 
-  it('reserva pendente ja ocupa o horario', async () => {
-    const cliente = await criarUsuario({ role: 'cliente', email: 'a@teste.com' });
-    const outro = await criarUsuario({ role: 'cliente', email: 'b@teste.com' });
+  it('nao cancela pelo link uma reserva ja confirmada', async () => {
     const quadra = await criarQuadra();
+    const criada = await reservarPeloSite({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '10:00', hora_fim: '11:00' });
+    await db('reservas').update({ status: 'confirmada' });
 
-    await request(app)
-      .post('/api/reservas')
-      .set('Authorization', `Bearer ${gerarTokenTeste(cliente)}`)
-      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '10:00', hora_fim: '11:00' });
-
-    const resposta = await request(app)
-      .post('/api/reservas')
-      .set('Authorization', `Bearer ${gerarTokenTeste(outro)}`)
-      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '10:00', hora_fim: '11:00' });
-
+    const resposta = await request(app).patch(`/api/reservas/publica/${criada.body.codigo}/cancelar`);
     expect(resposta.status).toBe(409);
   });
 
-  it('rejeita reserva com horario que ja conflita com outra existente (regra de negocio)', async () => {
-    const cliente = await criarUsuario({ role: 'cliente' });
+  it('pendente ja ocupa o horario e conflito de horario e recusado', async () => {
     const quadra = await criarQuadra();
-    const token = gerarTokenTeste(cliente);
+    await reservarPeloSite({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '10:00', hora_fim: '11:00' });
 
-    // Primeira reserva ocupa das 10h as 11h
-    await request(app)
-      .post('/api/reservas')
-      .set('Authorization', `Bearer ${token}`)
-      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '10:00', hora_fim: '11:00' });
+    const conflito = await reservarPeloSite({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '10:30', hora_fim: '11:30', telefone: '51911112222' });
+    expect(conflito.status).toBe(409);
 
-    // Segunda reserva tenta um horario que sobrepoe parcialmente (10:30 as 11:30)
-    const resposta = await request(app)
-      .post('/api/reservas')
-      .set('Authorization', `Bearer ${token}`)
-      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '10:30', hora_fim: '11:30' });
-
-    expect(resposta.status).toBe(409); // 409 = conflito de horario
+    const encostada = await reservarPeloSite({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '11:00', hora_fim: '12:00', telefone: '51911112222' });
+    expect(encostada.status).toBe(201);
   });
 
-  it('rejeita reserva em quadra que esta em periodo de manutencao (regra de negocio)', async () => {
-    const admin = await criarUsuario({ role: 'admin' });
-    const cliente = await criarUsuario({ role: 'cliente' });
-    const quadra = await criarQuadra();
+  it('respeita o horario de funcionamento e as excecoes por data', async () => {
+    const quadra = await criarQuadra({ abertura: '08:00', fechamento: '20:00' });
+    const base = { quadra_id: quadra.id, data: DATA_FUTURA };
 
-    // Admin cadastra uma manutencao cobrindo o dia da reserva
-    await db('manutencoes').insert({
-      quadra_id: quadra.id,
-      data_inicio: DATA_FUTURA,
-      data_fim: DATA_FUTURA,
-      tipo: 'preventiva',
-      valor_gasto: 0,
-    });
+    expect((await reservarPeloSite({ ...base, hora_inicio: '07:00', hora_fim: '08:00' })).status).toBe(400);
+    expect((await reservarPeloSite({ ...base, hora_inicio: '19:00', hora_fim: '21:00' })).status).toBe(400);
 
-    const tokenCliente = gerarTokenTeste(cliente);
-    const resposta = await request(app)
-      .post('/api/reservas')
-      .set('Authorization', `Bearer ${tokenCliente}`)
-      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '10:00', hora_fim: '11:00' });
+    // feriado: todas as quadras fechadas naquele dia
+    await db('excecoes_horario').insert({ data: DATA_FUTURA, quadra_id: null, fechado: true, motivo: 'Feriado' });
+    const fechado = await reservarPeloSite({ ...base, hora_inicio: '10:00', hora_fim: '11:00' });
+    expect(fechado.status).toBe(400);
+    expect(fechado.body.erro).toContain('Feriado');
 
-    expect(resposta.status).toBe(409); // 409 = quadra bloqueada por manutencao
-    expect(admin).toBeDefined(); // apenas para deixar claro que o admin existe no cenario
+    // dia da semana sem horario cadastrado = fechado (2099-06-10 e quarta = 3)
+    await db('excecoes_horario').del();
+    await db('horarios_funcionamento').where({ quadra_id: quadra.id, dia_semana: 3 }).del();
+    expect((await reservarPeloSite({ ...base, hora_inicio: '10:00', hora_fim: '11:00' })).status).toBe(400);
   });
 
-  it('permite reservas encostadas (uma termina exatamente quando a outra comeca)', async () => {
-    const cliente = await criarUsuario({ role: 'cliente' });
-    const quadra = await criarQuadra();
-    const token = gerarTokenTeste(cliente);
+  it('cobra pelas faixas de preco do horario (e o preco base fora delas)', async () => {
+    const quadra = await criarQuadra({ valor_hora: 100 });
+    // quarta (3) das 18h as 23h custa R$ 150/h
+    await db('faixas_preco').insert({ quadra_id: quadra.id, dia_semana: 3, hora_inicio: '18:00', hora_fim: '23:00', valor_hora: 150 });
 
-    const primeira = await request(app)
-      .post('/api/reservas')
-      .set('Authorization', `Bearer ${token}`)
-      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '10:00', hora_fim: '11:00' });
-    expect(primeira.status).toBe(201);
+    const resposta = await reservarPeloSite({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '17:00', hora_fim: '19:00' });
+    expect(resposta.body.valor_cobrado).toBe(250); // 1h a 100 + 1h a 150
 
-    // comeca exatamente quando a primeira termina (11:00) - nao deve ser tratado como conflito
-    const segunda = await request(app)
-      .post('/api/reservas')
-      .set('Authorization', `Bearer ${token}`)
-      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '11:00', hora_fim: '12:00' });
-    expect(segunda.status).toBe(201);
+    const grade = await request(app).get('/api/reservas/disponibilidade').query({ quadra_id: quadra.id, data: DATA_FUTURA });
+    const slot = (h) => grade.body.slots.find((s) => s.hora_inicio === h);
+    expect(slot('16:00')).toMatchObject({ valor: 100, livre: true });
+    expect(slot('20:00')).toMatchObject({ valor: 150, livre: true });
+    expect(slot('17:00')).toMatchObject({ livre: false, status: 'pendente' });
+    expect(slot('17:00').reserva).toBeUndefined(); // visitante nao ve quem reservou
   });
 
-  it('rejeita reserva com hora_fim igual a hora_inicio (regra de negocio 3)', async () => {
-    const cliente = await criarUsuario({ role: 'cliente' });
+  it('rejeita horario fora do formato HH:MM, data inexistente e reserva no passado', async () => {
     const quadra = await criarQuadra();
-    const token = gerarTokenTeste(cliente);
-
-    const resposta = await request(app)
-      .post('/api/reservas')
-      .set('Authorization', `Bearer ${token}`)
-      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '10:00', hora_fim: '10:00' });
-
-    expect(resposta.status).toBe(400);
-  });
-
-  it('rejeita reserva em quadra inativa (regra de negocio 1)', async () => {
-    const cliente = await criarUsuario({ role: 'cliente' });
-    const quadra = await criarQuadra();
-    await db('quadras').where({ id: quadra.id }).update({ ativa: false });
-    const token = gerarTokenTeste(cliente);
-
-    const resposta = await request(app)
-      .post('/api/reservas')
-      .set('Authorization', `Bearer ${token}`)
-      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '10:00', hora_fim: '11:00' });
-
-    expect(resposta.status).toBe(400);
-  });
-
-  it('admin cria reserva em nome de outro usuario (atendimento por telefone)', async () => {
-    const admin = await criarUsuario({ role: 'admin' });
-    const cliente = await criarUsuario({ role: 'cliente' });
-    const quadra = await criarQuadra();
-    const tokenAdmin = gerarTokenTeste(admin);
-
-    const resposta = await request(app)
-      .post('/api/reservas')
-      .set('Authorization', `Bearer ${tokenAdmin}`)
-      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '10:00', hora_fim: '11:00', usuario_id: cliente.id });
-
-    expect(resposta.status).toBe(201);
-    expect(resposta.body.usuario_id).toBe(cliente.id); // a reserva fica em nome do cliente, nao do admin
-  });
-
-  it('cliente comum nao consegue criar reserva em nome de outro usuario (usuario_id e ignorado)', async () => {
-    const cliente = await criarUsuario({ role: 'cliente' });
-    const outroUsuario = await criarUsuario({ role: 'cliente', email: 'vitima@teste.com' });
-    const quadra = await criarQuadra();
-    const token = gerarTokenTeste(cliente);
-
-    const resposta = await request(app)
-      .post('/api/reservas')
-      .set('Authorization', `Bearer ${token}`)
-      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '10:00', hora_fim: '11:00', usuario_id: outroUsuario.id });
-
-    expect(resposta.status).toBe(201);
-    expect(resposta.body.usuario_id).toBe(cliente.id); // ignora o usuario_id enviado, usa quem esta logado
-  });
-
-  it('rejeita reserva para uma data/hora que ja passou (regra de negocio)', async () => {
-    const cliente = await criarUsuario({ role: 'cliente' });
-    const quadra = await criarQuadra();
-    const token = gerarTokenTeste(cliente);
-
-    const resposta = await request(app)
-      .post('/api/reservas')
-      .set('Authorization', `Bearer ${token}`)
-      .send({ quadra_id: quadra.id, data: '2020-01-01', hora_inicio: '10:00', hora_fim: '11:00' });
-
-    expect(resposta.status).toBe(400); // 400 = requisicao invalida (data no passado)
+    expect((await reservarPeloSite({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '7:00', hora_fim: '10:00' })).status).toBe(400);
+    expect((await reservarPeloSite({ quadra_id: quadra.id, data: '2099-02-31', hora_inicio: '10:00', hora_fim: '11:00' })).status).toBe(400);
+    expect((await reservarPeloSite({ quadra_id: quadra.id, data: '2020-01-01', hora_inicio: '10:00', hora_fim: '11:00' })).status).toBe(400);
   });
 
   it('usa o horario de Brasilia para decidir o que e passado (servidor da Vercel roda em UTC)', async () => {
     // 19:00 em UTC = 16:00 em Brasilia: reservar as 18:00 do mesmo dia ainda e futuro
     jest.useFakeTimers({ now: new Date('2026-12-08T19:00:00Z'), doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'clearImmediate', 'queueMicrotask'] });
     try {
-      const cliente = await criarUsuario({ role: 'cliente' });
       const quadra = await criarQuadra();
-      const token = gerarTokenTeste(cliente);
-
-      const futura = await request(app)
-        .post('/api/reservas')
-        .set('Authorization', `Bearer ${token}`)
-        .send({ quadra_id: quadra.id, data: '2026-12-08', hora_inicio: '18:00', hora_fim: '19:00' });
-      expect(futura.status).toBe(201);
-
-      const passada = await request(app)
-        .post('/api/reservas')
-        .set('Authorization', `Bearer ${token}`)
-        .send({ quadra_id: quadra.id, data: '2026-12-08', hora_inicio: '15:00', hora_fim: '16:00' });
-      expect(passada.status).toBe(400);
+      expect((await reservarPeloSite({ quadra_id: quadra.id, data: '2026-12-08', hora_inicio: '18:00', hora_fim: '19:00' })).status).toBe(201);
+      expect((await reservarPeloSite({ quadra_id: quadra.id, data: '2026-12-08', hora_inicio: '15:00', hora_fim: '16:00' })).status).toBe(400);
     } finally {
       jest.useRealTimers();
     }
   });
 
-  it('rejeita horario fora do formato HH:MM e data inexistente', async () => {
-    const cliente = await criarUsuario({ role: 'cliente' });
+  it('limita quantas reservas pendentes um mesmo telefone pode acumular', async () => {
     const quadra = await criarQuadra();
-    const token = gerarTokenTeste(cliente);
-
-    const semZero = await request(app)
-      .post('/api/reservas')
-      .set('Authorization', `Bearer ${token}`)
-      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '7:00', hora_fim: '10:00' });
-    expect(semZero.status).toBe(400);
-
-    const dataInexistente = await request(app)
-      .post('/api/reservas')
-      .set('Authorization', `Bearer ${token}`)
-      .send({ quadra_id: quadra.id, data: '2099-02-31', hora_inicio: '10:00', hora_fim: '11:00' });
-    expect(dataInexistente.status).toBe(400);
-  });
-
-  it('limita quantas reservas pendentes um cliente pode acumular', async () => {
-    const cliente = await criarUsuario({ role: 'cliente' });
-    const quadra = await criarQuadra();
-    const token = gerarTokenTeste(cliente);
-
-    for (let hora = 8; hora < 18; hora++) { // 10 reservas pendentes = o limite
+    for (let hora = 8; hora < 13; hora++) { // 5 pendentes = o limite
       const inicio = `${String(hora).padStart(2, '0')}:00`;
       const fim = `${String(hora + 1).padStart(2, '0')}:00`;
-      const criada = await request(app)
-        .post('/api/reservas')
-        .set('Authorization', `Bearer ${token}`)
-        .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: inicio, hora_fim: fim });
-      expect(criada.status).toBe(201);
+      expect((await reservarPeloSite({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: inicio, hora_fim: fim })).status).toBe(201);
     }
-
-    const excedente = await request(app)
-      .post('/api/reservas')
-      .set('Authorization', `Bearer ${token}`)
-      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '18:00', hora_fim: '19:00' });
+    const excedente = await reservarPeloSite({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '14:00', hora_fim: '15:00' });
     expect(excedente.status).toBe(429);
   });
+
+  it('pendente que ninguem confirma expira e libera o horario', async () => {
+    await db('estabelecimentos').where({ id: 1 }).update({ horas_expiracao_pendente: 2 });
+    const quadra = await criarQuadra();
+    await reservarPeloSite({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '10:00', hora_fim: '11:00' });
+    // simula que a reserva foi criada 3h atras
+    await db('reservas').update({ created_at: new Date(Date.now() - 3 * 3600 * 1000).toISOString().replace('T', ' ').slice(0, 19) });
+
+    const grade = await request(app).get('/api/reservas/disponibilidade').query({ quadra_id: quadra.id, data: DATA_FUTURA });
+    expect(grade.body.slots.find((s) => s.hora_inicio === '10:00').livre).toBe(true);
+
+    const reserva = await db('reservas').first();
+    expect(reserva.status).toBe('cancelada');
+    expect(reserva.motivo_cancelamento).toContain('expirada');
+  });
 });
 
-describe('PATCH /api/reservas/:id/cancelar', () => {
-  it('permite que o dono da reserva a cancele', async () => {
-    const cliente = await criarUsuario({ role: 'cliente' });
-    const quadra = await criarQuadra();
-    const token = gerarTokenTeste(cliente);
+describe('Reservas pela equipe', () => {
+  it('equipe lanca reserva ja confirmada, com valor combinado, e a grade mostra quem reservou', async () => {
+    const funcionario = await criarUsuario({ role: 'funcionario' });
+    const token = gerarTokenTeste(funcionario);
+    const quadra = await criarQuadra({ valor_hora: 100 });
 
     const criada = await request(app)
       .post('/api/reservas')
       .set('Authorization', `Bearer ${token}`)
-      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '14:00', hora_fim: '15:00' });
-
-    const resposta = await request(app)
-      .patch(`/api/reservas/${criada.body.id}/cancelar`)
-      .set('Authorization', `Bearer ${token}`);
-
-    expect(resposta.status).toBe(200);
-    expect(resposta.body.status).toBe('cancelada'); // status deve mudar para cancelada
-  });
-
-  it('impede que um cliente cancele reserva de outro cliente (regra de negocio)', async () => {
-    const donoDaReserva = await criarUsuario({ role: 'cliente', email: 'dono@teste.com' });
-    const outroCliente = await criarUsuario({ role: 'cliente', email: 'outro@teste.com' });
-    const quadra = await criarQuadra();
-    const tokenDono = gerarTokenTeste(donoDaReserva);
-    const tokenOutro = gerarTokenTeste(outroCliente);
-
-    const criada = await request(app)
-      .post('/api/reservas')
-      .set('Authorization', `Bearer ${tokenDono}`)
-      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '16:00', hora_fim: '17:00' });
-
-    const resposta = await request(app)
-      .patch(`/api/reservas/${criada.body.id}/cancelar`)
-      .set('Authorization', `Bearer ${tokenOutro}`); // outro cliente tentando cancelar
-
-    expect(resposta.status).toBe(403); // 403 = sem permissao
-  });
-
-  it('permite que o admin cancele reserva de qualquer cliente', async () => {
-    const cliente = await criarUsuario({ role: 'cliente' });
-    const admin = await criarUsuario({ role: 'admin' });
-    const quadra = await criarQuadra();
-    const tokenCliente = gerarTokenTeste(cliente);
-    const tokenAdmin = gerarTokenTeste(admin);
-
-    const criada = await request(app)
-      .post('/api/reservas')
-      .set('Authorization', `Bearer ${tokenCliente}`)
-      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '18:00', hora_fim: '19:00' });
-
-    const resposta = await request(app)
-      .patch(`/api/reservas/${criada.body.id}/cancelar`)
-      .set('Authorization', `Bearer ${tokenAdmin}`);
-
-    expect(resposta.status).toBe(200); // admin pode cancelar reserva de qualquer cliente
-  });
-
-  it('nao cancela de novo uma reserva ja cancelada', async () => {
-    const cliente = await criarUsuario({ role: 'cliente' });
-    const quadra = await criarQuadra();
-    const token = gerarTokenTeste(cliente);
-
-    const criada = await request(app)
-      .post('/api/reservas')
-      .set('Authorization', `Bearer ${token}`)
-      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '14:00', hora_fim: '15:00' });
-    await request(app).patch(`/api/reservas/${criada.body.id}/cancelar`).set('Authorization', `Bearer ${token}`);
-
-    const resposta = await request(app)
-      .patch(`/api/reservas/${criada.body.id}/cancelar`)
-      .set('Authorization', `Bearer ${token}`);
-
-    expect(resposta.status).toBe(409);
-  });
-
-  it('cliente nao cancela reserva que ja passou', async () => {
-    const cliente = await criarUsuario({ role: 'cliente' });
-    const quadra = await criarQuadra();
-    const token = gerarTokenTeste(cliente);
-    const [id] = await db('reservas').insert({ // inserida direto: pela API nao da para criar no passado
-      quadra_id: quadra.id,
-      usuario_id: cliente.id,
-      data: '2020-01-01',
-      hora_inicio: '10:00',
-      hora_fim: '11:00',
-      status: 'confirmada',
-      status_pagamento: 'pago',
-      valor_cobrado: 100,
-    });
-
-    const resposta = await request(app)
-      .patch(`/api/reservas/${id}/cancelar`)
-      .set('Authorization', `Bearer ${token}`);
-
-    expect(resposta.status).toBe(400);
-  });
-});
-
-describe('PATCH /api/reservas/:id/confirmar', () => {
-  async function criarPendente() {
-    const cliente = await criarUsuario({ role: 'cliente' });
-    const quadra = await criarQuadra();
-    const token = gerarTokenTeste(cliente);
-    const criada = await request(app)
-      .post('/api/reservas')
-      .set('Authorization', `Bearer ${token}`)
-      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '10:00', hora_fim: '11:00' });
-    return { reserva: criada.body, token };
-  }
-
-  it('admin confirma uma reserva pendente', async () => {
-    const { reserva } = await criarPendente();
-    const admin = await criarUsuario({ role: 'admin' });
-
-    const resposta = await request(app)
-      .patch(`/api/reservas/${reserva.id}/confirmar`)
-      .set('Authorization', `Bearer ${gerarTokenTeste(admin)}`);
-
-    expect(resposta.status).toBe(200);
-    expect(resposta.body.status).toBe('confirmada');
-  });
-
-  it('cliente nao consegue confirmar a propria reserva', async () => {
-    const { reserva, token } = await criarPendente();
-
-    const resposta = await request(app)
-      .patch(`/api/reservas/${reserva.id}/confirmar`)
-      .set('Authorization', `Bearer ${token}`);
-
-    expect(resposta.status).toBe(403);
-  });
-
-  it('nao confirma reserva cancelada (admin ja recusou)', async () => {
-    const { reserva } = await criarPendente();
-    const admin = await criarUsuario({ role: 'admin' });
-    const tokenAdmin = gerarTokenTeste(admin);
-
-    await request(app).patch(`/api/reservas/${reserva.id}/cancelar`).set('Authorization', `Bearer ${tokenAdmin}`);
-    const resposta = await request(app)
-      .patch(`/api/reservas/${reserva.id}/confirmar`)
-      .set('Authorization', `Bearer ${tokenAdmin}`);
-
-    expect(resposta.status).toBe(409);
-  });
-});
-
-describe('GET /api/reservas/disponibilidade', () => {
-  it('nao expoe dados de quem reservou para quem nao esta logado', async () => {
-    const cliente = await criarUsuario({ role: 'cliente' });
-    const quadra = await criarQuadra();
-
-    await request(app)
-      .post('/api/reservas')
-      .set('Authorization', `Bearer ${gerarTokenTeste(cliente)}`)
-      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '10:00', hora_fim: '11:00' });
-
-    const resposta = await request(app).get(`/api/reservas/disponibilidade?quadra_id=${quadra.id}&data=${DATA_FUTURA}`);
-
-    expect(resposta.status).toBe(200);
-    expect(resposta.body.ocupados).toEqual([{ hora_inicio: '10:00', hora_fim: '11:00', status: 'pendente' }]);
-  });
-});
-
-describe('PATCH /api/recorrencias/:id/cancelar', () => {
-  it('impede que um cliente encerre o horario fixo de outro cliente', async () => {
-    const dono = await criarUsuario({ role: 'cliente', email: 'dono@teste.com' });
-    const outro = await criarUsuario({ role: 'cliente', email: 'outro@teste.com' });
-    const quadra = await criarQuadra();
-
-    const criada = await request(app)
-      .post('/api/recorrencias')
-      .set('Authorization', `Bearer ${gerarTokenTeste(dono)}`)
-      .send({ quadra_id: quadra.id, dia_semana: 2, hora_inicio: '20:00', hora_fim: '21:00', data_inicio: DATA_FUTURA, data_fim: '2099-07-10' });
-
+      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '10:00', hora_fim: '11:00', ...CLIENTE, valor_cobrado: 80 });
     expect(criada.status).toBe(201);
-    expect(criada.body.ocorrencias_criadas.every((r) => r.status === 'pendente')).toBe(true);
+    expect(criada.body).toMatchObject({ status: 'confirmada', valor_cobrado: 80, valor_sinal: 0 });
 
-    const resposta = await request(app)
-      .patch(`/api/recorrencias/${criada.body.recorrencia.id}/cancelar`)
-      .set('Authorization', `Bearer ${gerarTokenTeste(outro)}`);
+    const agenda = await request(app).get('/api/reservas/agenda').set('Authorization', `Bearer ${token}`).query({ data: DATA_FUTURA });
+    expect(agenda.status).toBe(200);
+    const slot = agenda.body.colunas[0].slots.find((s) => s.hora_inicio === '10:00');
+    expect(slot.reserva.nome_cliente).toBe('Maria da Silva');
+  });
 
-    expect(resposta.status).toBe(403);
+  it('confirma, marca pagamento, edita horario e cancela, registrando tudo no historico', async () => {
+    const admin = await criarUsuario({ role: 'admin' });
+    const token = gerarTokenTeste(admin);
+    const quadra = await criarQuadra({ valor_hora: 100 });
+    const criada = await reservarPeloSite({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '10:00', hora_fim: '11:00' });
+    const { id } = await db('reservas').first();
+
+    const confirmada = await request(app).patch(`/api/reservas/${id}/confirmar`).set('Authorization', `Bearer ${token}`);
+    expect(confirmada.body.status).toBe('confirmada');
+
+    const paga = await request(app).patch(`/api/reservas/${id}/pagamento`).set('Authorization', `Bearer ${token}`).send({ status_pagamento: 'pago', forma_pagamento: 'pix' });
+    expect(paga.body.status_pagamento).toBe('pago');
+
+    const editada = await request(app).patch(`/api/reservas/${id}`).set('Authorization', `Bearer ${token}`).send({ hora_inicio: '14:00', hora_fim: '16:00' });
+    expect(editada.status).toBe(200);
+    expect(editada.body).toMatchObject({ hora_inicio: '14:00', hora_fim: '16:00', valor_cobrado: 200 });
+
+    const cancelada = await request(app).patch(`/api/reservas/${id}/cancelar`).set('Authorization', `Bearer ${token}`).send({ motivo: 'chuva' });
+    expect(cancelada.body.status).toBe('cancelada');
+    const denovo = await request(app).patch(`/api/reservas/${id}/cancelar`).set('Authorization', `Bearer ${token}`);
+    expect(denovo.status).toBe(409);
+
+    const historico = await request(app).get('/api/historico').set('Authorization', `Bearer ${token}`);
+    const acoes = historico.body.map((h) => h.acao);
+    expect(acoes).toEqual(expect.arrayContaining(['reserva.criada', 'reserva.confirmada', 'reserva.pagamento', 'reserva.alterada', 'reserva.cancelada']));
+    expect(criada.body.codigo).toBeDefined();
+  });
+
+  it('rotas da equipe exigem login', async () => {
+    expect((await request(app).get('/api/reservas')).status).toBe(401);
+    expect((await request(app).get('/api/reservas/agenda').query({ data: DATA_FUTURA })).status).toBe(401);
   });
 });
 
-describe('Aviso de reservas novas para o admin (sino no topo das telas do admin)', () => {
-  it('lista o detalhe (dia, horario, quadra, nome/contato) das reservas nao visualizadas', async () => {
-    const cliente = await criarUsuario({ role: 'cliente', email: 'joana@teste.com' });
-    // forca um nome/telefone conhecidos pra conferir no detalhe (o helper gera nome generico)
-    await db('usuarios').where({ id: cliente.id }).update({ nome: 'Joana Cliente', telefone: '51911112222' });
-    const admin = await criarUsuario({ role: 'admin' });
-    const quadra = await criarQuadra();
-    const tokenCliente = gerarTokenTeste(cliente);
-    const tokenAdmin = gerarTokenTeste(admin);
+describe('Mensalistas', () => {
+  it('equipe cadastra mensalista e reserva varias datas do mes de uma vez, pulando as com conflito', async () => {
+    const funcionario = await criarUsuario({ role: 'funcionario' });
+    const token = gerarTokenTeste(funcionario);
+    const quadra = await criarQuadra({ valor_hora: 100 });
 
-    // reserva de cliente logado
-    await request(app)
-      .post('/api/reservas')
-      .set('Authorization', `Bearer ${tokenCliente}`)
-      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '09:00', hora_fim: '10:00' });
+    const mensalista = await request(app)
+      .post('/api/mensalistas')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ nome: 'Time do Pedro Alves', telefone: '51 98888-7777' });
+    expect(mensalista.status).toBe(201);
 
-    // reserva antiga de visitante sem login (de antes de reservar exigir cadastro): hoje a API
-    // recusa reserva sem conta, entao ela e inserida direto no banco, como as que ja existem em producao
-    await db('reservas').insert({
-      quadra_id: quadra.id,
-      usuario_id: null,
-      nome_visitante: 'Marcos Visitante',
-      telefone_visitante: '51933334444',
-      email_visitante: 'marcos@teste.com',
-      endereco_visitante: 'Rua Teste, 1',
-      data: DATA_FUTURA,
-      hora_inicio: '13:00',
-      hora_fim: '14:00',
-      status: 'confirmada',
-      status_pagamento: 'pendente',
-      valor_cobrado: 100,
-    });
+    // uma das quartas ja esta ocupada por outra pessoa
+    await reservarPeloSite({ quadra_id: quadra.id, data: '2099-06-17', hora_inicio: '20:00', hora_fim: '21:00' });
 
-    const resposta = await request(app).get('/api/reservas/nao-visualizadas').set('Authorization', `Bearer ${tokenAdmin}`);
+    const lote = await request(app)
+      .post('/api/reservas/lote')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        mensalista_id: mensalista.body.id,
+        quadra_id: quadra.id,
+        hora_inicio: '20:00',
+        hora_fim: '21:00',
+        datas: ['2099-06-03', '2099-06-10', '2099-06-17', '2099-06-24'],
+        valor_cobrado: 70,
+      });
+    expect(lote.status).toBe(201);
+    expect(lote.body.criadas).toHaveLength(3);
+    expect(lote.body.criadas[0]).toMatchObject({ status: 'confirmada', valor_cobrado: 70, nome_cliente: 'Time do Pedro Alves' });
+    expect(lote.body.puladas).toEqual([{ data: '2099-06-17', motivo: expect.stringContaining('Ja existe') }]);
 
-    expect(resposta.status).toBe(200);
-    expect(resposta.body).toHaveLength(2);
-
-    const daJoana = resposta.body.find((r) => r.hora_inicio === '09:00');
-    expect(daJoana.nome).toBe('Joana Cliente');
-    expect(daJoana.telefone).toBe('51911112222');
-    expect(daJoana.quadra_nome).toBe(quadra.nome);
-
-    const doMarcos = resposta.body.find((r) => r.hora_inicio === '13:00');
-    expect(doMarcos.nome).toBe('Marcos Visitante');
-    expect(doMarcos.telefone).toBe('51933334444');
+    const resumo = await request(app).get('/api/mensalistas').set('Authorization', `Bearer ${token}`).query({ mes: '2099-06' });
+    expect(resumo.body[0]).toMatchObject({ reservas_mes: 3, total_mes: 210, pago_mes: 0, a_receber_mes: 210 });
   });
 
-  it('bloqueia cliente comum de acessar o detalhe das reservas nao visualizadas', async () => {
-    const cliente = await criarUsuario({ role: 'cliente' });
-    const token = gerarTokenTeste(cliente);
-
-    const resposta = await request(app).get('/api/reservas/nao-visualizadas').set('Authorization', `Bearer ${token}`);
-
-    expect(resposta.status).toBe(403);
+  it('site nao consegue reservar em nome de mensalista', async () => {
+    const quadra = await criarQuadra();
+    const mensalista = await criarMensalista();
+    const resposta = await reservarPeloSite({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '10:00', hora_fim: '11:00', mensalista_id: mensalista.id });
+    // o campo e ignorado na rota publica: vira uma reserva avulsa comum, pendente
+    expect(resposta.status).toBe(201);
+    expect((await db('reservas').first()).mensalista_id).toBeNull();
   });
 });
 
-describe('Aviso de reservas novas para o admin (badge da Agenda Geral)', () => {
-  it('conta reservas nao visualizadas e zera a contagem depois de marcar como visualizadas', async () => {
-    const cliente = await criarUsuario({ role: 'cliente' });
+describe('Horarios e precos (admin)', () => {
+  it('admin muda o horario semanal de todas as quadras e cria faixa de preco', async () => {
     const admin = await criarUsuario({ role: 'admin' });
+    const token = gerarTokenTeste(admin);
     const quadra = await criarQuadra();
-    const tokenCliente = gerarTokenTeste(cliente);
-    const tokenAdmin = gerarTokenTeste(admin);
+    await criarQuadra();
 
-    await request(app)
-      .post('/api/reservas')
-      .set('Authorization', `Bearer ${tokenCliente}`)
-      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '09:00', hora_fim: '10:00' });
+    const dias = [0, 1, 2, 3, 4, 5, 6].map((d) =>
+      d === 0 ? { dia_semana: d, aberto: false } : { dia_semana: d, aberto: true, hora_abertura: '09:00', hora_fechamento: '24:00' }
+    );
+    const horario = await request(app).put(`/api/horarios/${quadra.id}`).set('Authorization', `Bearer ${token}`).send({ dias, aplicar_todas: true });
+    expect(horario.status).toBe(200);
+    expect(await db('horarios_funcionamento').count('id as total').first()).toMatchObject({ total: 12 }); // 6 dias x 2 quadras
 
-    const contagemAntes = await request(app)
-      .get('/api/reservas/nao-visualizadas/contagem')
-      .set('Authorization', `Bearer ${tokenAdmin}`);
-    expect(contagemAntes.body.total).toBe(1); // a reserva recem-criada ainda nao foi vista
+    const grade = await request(app).get('/api/reservas/disponibilidade').query({ quadra_id: quadra.id, data: DATA_FUTURA });
+    expect(grade.body.slots[0].hora_inicio).toBe('09:00');
+    expect(grade.body.slots.at(-1)).toMatchObject({ hora_inicio: '23:00', hora_fim: '24:00' });
 
-    const marcar = await request(app)
-      .patch('/api/reservas/marcar-visualizadas')
-      .set('Authorization', `Bearer ${tokenAdmin}`);
-    expect(marcar.status).toBe(200);
+    const faixa = await request(app)
+      .post('/api/precos')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ quadra_id: quadra.id, dias_semana: [1, 2, 3, 4, 5], hora_inicio: '18:00', hora_fim: '24:00', valor_hora: 130 });
+    expect(faixa.status).toBe(201);
+    expect(faixa.body).toHaveLength(5);
 
-    const contagemDepois = await request(app)
-      .get('/api/reservas/nao-visualizadas/contagem')
-      .set('Authorization', `Bearer ${tokenAdmin}`);
-    expect(contagemDepois.body.total).toBe(0); // zerou apos o admin "ver" a agenda
+    const sobreposta = await request(app)
+      .post('/api/precos')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ quadra_id: quadra.id, dias_semana: [3], hora_inicio: '20:00', hora_fim: '22:00', valor_hora: 200 });
+    expect(sobreposta.status).toBe(409);
   });
 
-  it('reserva cancelada nao conta no aviso do admin', async () => {
-    const cliente = await criarUsuario({ role: 'cliente' });
-    const admin = await criarUsuario({ role: 'admin' });
+  it('funcionario nao altera horarios nem precos', async () => {
+    const funcionario = await criarUsuario({ role: 'funcionario' });
     const quadra = await criarQuadra();
-    const tokenCliente = gerarTokenTeste(cliente);
-    const tokenAdmin = gerarTokenTeste(admin);
-
-    const criada = await request(app)
-      .post('/api/reservas')
-      .set('Authorization', `Bearer ${tokenCliente}`)
-      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '11:00', hora_fim: '12:00' });
-
-    await request(app)
-      .patch(`/api/reservas/${criada.body.id}/cancelar`)
-      .set('Authorization', `Bearer ${tokenCliente}`);
-
-    const contagem = await request(app)
-      .get('/api/reservas/nao-visualizadas/contagem')
-      .set('Authorization', `Bearer ${tokenAdmin}`);
-    expect(contagem.body.total).toBe(0);
-  });
-
-  it('bloqueia cliente comum de acessar a contagem de reservas nao visualizadas', async () => {
-    const cliente = await criarUsuario({ role: 'cliente' });
-    const tokenCliente = gerarTokenTeste(cliente);
-
     const resposta = await request(app)
-      .get('/api/reservas/nao-visualizadas/contagem')
-      .set('Authorization', `Bearer ${tokenCliente}`);
-
-    expect(resposta.status).toBe(403);
-  });
-});
-
-describe('/api/configuracao', () => {
-  it('admin define o % do sinal e a chave pix; cliente consegue ler', async () => {
-    const admin = await criarUsuario({ role: 'admin' });
-    const cliente = await criarUsuario({ role: 'cliente' });
-
-    const alterada = await request(app)
-      .put('/api/configuracao')
-      .set('Authorization', `Bearer ${gerarTokenTeste(admin)}`)
-      .send({ percentual_sinal: 50, chave_pix: 'pix@quadras.com' });
-    expect(alterada.status).toBe(200);
-
-    const lida = await request(app).get('/api/configuracao').set('Authorization', `Bearer ${gerarTokenTeste(cliente)}`);
-    expect(lida.body).toEqual({ percentual_sinal: 50, chave_pix: 'pix@quadras.com' });
-  });
-
-  it('cliente nao altera a configuracao', async () => {
-    const cliente = await criarUsuario({ role: 'cliente' });
-    const resposta = await request(app)
-      .put('/api/configuracao')
-      .set('Authorization', `Bearer ${gerarTokenTeste(cliente)}`)
-      .send({ percentual_sinal: 0 });
+      .put(`/api/horarios/${quadra.id}`)
+      .set('Authorization', `Bearer ${gerarTokenTeste(funcionario)}`)
+      .send({ dias: [] });
     expect(resposta.status).toBe(403);
   });
 });

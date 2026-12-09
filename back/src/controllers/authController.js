@@ -7,10 +7,17 @@ const db = require('../db'); // conexao com o banco
 const AppError = require('../utils/AppError'); // erro de regra de negocio com status HTTP
 const tentativas = require('../middlewares/limiteTentativas'); // trava contra chute de senha
 
-// Contra chute de senha: 5 erros no mesmo email ou 20 erros do mesmo IP em 15 minutos travam o login
+// Travas contra chute de senha (todas contam so os ERROS, numa janela de 15 minutos):
+// - email + IP (5 erros): quem esta errando a senha daquele email, daquele lugar, fica bloqueado.
+//   Nao e so por email para que alguem que saiba o email da equipe nao consiga, errando de proposito,
+//   deixar o dono da conta sem acesso: de outro lugar (outro IP) ele continua entrando.
+// - IP (20 erros): protege contra quem, do mesmo lugar, testa muitos emails diferentes.
+// - email geral (50 erros, de qualquer IP): protege contra ataque distribuido em muitos IPs mirando
+//   uma conta so. E bem mais alto que a trava email + IP para um ataque comum nao travar o dono.
 const JANELA_LOGIN_MIN = 15;
-const MAX_ERROS_POR_EMAIL = 5;
+const MAX_ERROS_EMAIL_IP = 5;
 const MAX_ERROS_POR_IP = 20;
+const MAX_ERROS_EMAIL_GERAL = 50;
 
 // Gera o token JWT para um usuario, colocando id/role/estabelecimento no payload
 function gerarToken(usuario) {
@@ -40,12 +47,16 @@ async function login(req, res, next) {
     }
 
     const emailNormalizado = String(email).trim().toLowerCase().slice(0, 200);
-    const chaveEmail = `login:${emailNormalizado}`;
-    const chaveIp = `login-ip:${tentativas.ipDoCliente(req)}`;
+    const ip = tentativas.ipDoCliente(req);
+    const chaveEmailIp = `login:${emailNormalizado}:${ip}`;
+    const chaveIp = `login-ip:${ip}`;
+    const chaveEmailGeral = `login-email:${emailNormalizado}`;
     if (
-      (await tentativas.contar(chaveEmail, JANELA_LOGIN_MIN)) >= MAX_ERROS_POR_EMAIL ||
-      (await tentativas.contar(chaveIp, JANELA_LOGIN_MIN)) >= MAX_ERROS_POR_IP
+      (await tentativas.contar(chaveEmailIp, JANELA_LOGIN_MIN)) >= MAX_ERROS_EMAIL_IP ||
+      (await tentativas.contar(chaveIp, JANELA_LOGIN_MIN)) >= MAX_ERROS_POR_IP ||
+      (await tentativas.contar(chaveEmailGeral, JANELA_LOGIN_MIN)) >= MAX_ERROS_EMAIL_GERAL
     ) {
+      res.set('Retry-After', String(JANELA_LOGIN_MIN * 60));
       throw new AppError('Muitas tentativas de login. Aguarde 15 minutos e tente de novo.', 429);
     }
 
@@ -53,11 +64,14 @@ async function login(req, res, next) {
     // Mesma mensagem para email inexistente, senha errada ou conta sem acesso: nao revela qual foi
     const senhaValida = usuario ? await bcrypt.compare(senha, usuario.senha_hash) : false;
     if (!usuario || !senhaValida || !usuario.ativo || !['admin', 'funcionario'].includes(usuario.role)) {
-      await tentativas.registrar(chaveEmail);
+      await tentativas.registrar(chaveEmailIp);
       await tentativas.registrar(chaveIp);
+      await tentativas.registrar(chaveEmailGeral);
       throw new AppError('Email ou senha inválidos', 401);
     }
-    await tentativas.limpar(chaveEmail); // acertou: zera os erros deste email
+    // Acertou: zera so os erros deste email neste IP. A trava por IP e a geral do email continuam
+    // contando, senao um atacante com uma conta propria poderia "limpar" os contadores acertando a senha dela.
+    await tentativas.limpar(chaveEmailIp);
 
     return res.json({ usuario: dadosPublicos(usuario), token: gerarToken(usuario) });
   } catch (erro) {

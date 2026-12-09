@@ -18,7 +18,10 @@ afterAll(async () => {
   await db.destroy();
 });
 
-const login = (email, senha) => request(app).post('/api/auth/login').send({ email, senha });
+// ip: simula o endereco do cliente pelo cabecalho x-forwarded-for (o mesmo que a Vercel preenche)
+const login = (email, senha, ip = '10.0.0.1') =>
+  request(app).post('/api/auth/login').set('x-forwarded-for', ip).send({ email, senha });
+const contador = async (chave) => Number((await db('tentativas_acesso').where({ chave }).count({ n: '*' }).first()).n);
 
 describe('Trava contra chute de senha', () => {
   it('depois de 5 senhas erradas o login fica travado, ate com a senha certa', async () => {
@@ -29,6 +32,49 @@ describe('Trava contra chute de senha', () => {
     const travado = await login('chefe@teste.com', 'segredo123');
     expect(travado.status).toBe(429);
     expect(travado.body.erro).toMatch(/Muitas tentativas/);
+  });
+
+  it('com o email travado no IP A, o dono entra normalmente pelo IP B', async () => {
+    await criarUsuario({ role: 'admin', email: 'chefe@teste.com', senha: 'segredo123' });
+    for (let i = 0; i < 5; i++) {
+      expect((await login('chefe@teste.com', 'errada', '200.0.0.1')).status).toBe(401);
+    }
+    const noIpA = await login('chefe@teste.com', 'segredo123', '200.0.0.1');
+    expect(noIpA.status).toBe(429);
+    expect(noIpA.headers['retry-after']).toBe('900');
+
+    expect((await login('chefe@teste.com', 'segredo123', '200.0.0.2')).status).toBe(200);
+  });
+
+  it('a trava por IP (20 erros, mesmo com emails diferentes) continua valendo', async () => {
+    await criarUsuario({ role: 'admin', email: 'chefe@teste.com', senha: 'segredo123' });
+    for (let i = 0; i < 20; i++) {
+      expect((await login(`teste${i}@x.com`, 'errada', '200.0.0.9')).status).toBe(401);
+    }
+    expect((await login('chefe@teste.com', 'segredo123', '200.0.0.9')).status).toBe(429);
+    expect((await login('chefe@teste.com', 'segredo123', '200.0.0.10')).status).toBe(200);
+  });
+
+  it('a trava geral do email (50 erros de qualquer IP) segura ataque espalhado em muitos IPs', async () => {
+    await criarUsuario({ role: 'admin', email: 'chefe@teste.com', senha: 'segredo123' });
+    for (let ip = 1; ip <= 10; ip++) {
+      for (let i = 0; i < 5; i++) await login('chefe@teste.com', 'errada', `150.0.0.${ip}`);
+    }
+    expect((await login('chefe@teste.com', 'segredo123', '150.0.0.99')).status).toBe(429);
+  });
+
+  it('o login certo limpa so o contador daquele email + IP', async () => {
+    await criarUsuario({ role: 'admin', email: 'chefe@teste.com', senha: 'segredo123' });
+    for (let i = 0; i < 3; i++) await login('chefe@teste.com', 'errada', '200.0.0.5');
+    await login('outro@teste.com', 'errada', '200.0.0.5');
+    await login('chefe@teste.com', 'errada', '200.0.0.6');
+
+    expect((await login('chefe@teste.com', 'segredo123', '200.0.0.5')).status).toBe(200);
+
+    expect(await contador('login:chefe@teste.com:200.0.0.5')).toBe(0); // limpo
+    expect(await contador('login:chefe@teste.com:200.0.0.6')).toBe(1); // outro IP: mantido
+    expect(await contador('login-ip:200.0.0.5')).toBe(4); // trava por IP: mantida
+    expect(await contador('login-email:chefe@teste.com')).toBe(4); // trava geral do email: mantida
   });
 
   it('acertar a senha zera os erros anteriores', async () => {

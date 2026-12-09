@@ -38,12 +38,12 @@ async function auth(req, res, next) {
   try {
     const payload = lerToken(req);
     if (!payload) {
-      return res.status(401).json({ erro: 'Token nao informado, invalido ou expirado' }); // 401 = nao autenticado
+      return res.status(401).json({ erro: 'Token não informado, inválido ou expirado' }); // 401 = nao autenticado
     }
 
     const usuario = await carregarUsuario(payload);
     if (!usuario) {
-      return res.status(401).json({ erro: 'Usuario sem acesso' });
+      return res.status(401).json({ erro: 'Usuário sem acesso' });
     }
 
     req.usuario = usuario; // dados do usuario logado, para os controllers usarem depois

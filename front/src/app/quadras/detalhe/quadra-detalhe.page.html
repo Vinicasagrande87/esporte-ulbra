@@ -16,7 +16,7 @@
           <app-foto-esporte [tipo]="q.tipo_esporte"></app-foto-esporte>
         </div>
         <div class="info">
-          <p class="esporte">{{ q.tipo_esporte }}</p>
+          <p class="esporte">{{ nomeEsporte(q.tipo_esporte) }}</p>
           <h1>{{ q.nome }}</h1>
           <p class="preco">a partir de <strong>{{ moeda(menorValor()) }}</strong> / hora</p>
           @if (q.descricao) {

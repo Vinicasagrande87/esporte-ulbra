@@ -32,16 +32,16 @@ async function criar(req, res, next) {
     dataHora.validarHora(hora_inicio, 'hora_inicio');
     dataHora.validarHora(hora_fim, 'hora_fim', { permitirMeiaNoite: true });
     if (hora_inicio >= hora_fim) {
-      throw new AppError('O inicio da faixa deve ser antes do fim', 400);
+      throw new AppError('O início da faixa deve ser antes do fim', 400);
     }
     const valor = Number(valor_hora);
     if (Number.isNaN(valor) || valor < 0) {
-      throw new AppError('valor_hora deve ser um numero maior ou igual a zero', 400);
+      throw new AppError('valor_hora deve ser um número maior ou igual a zero', 400);
     }
 
     const quadra = await db('quadras').where({ id: quadra_id }).first();
     if (!quadra) {
-      throw new AppError('Quadra nao encontrada', 404);
+      throw new AppError('Quadra não encontrada', 404);
     }
     const quadras = aplicar_todas ? await db('quadras').select('id') : [quadra];
 
@@ -53,7 +53,7 @@ async function criar(req, res, next) {
       .andWhere('hora_fim', '>', hora_inicio)
       .first();
     if (conflito) {
-      throw new AppError('Ja existe uma faixa de preco nesse horario para algum dos dias escolhidos. Remova-a antes.', 409);
+      throw new AppError('Já existe uma faixa de preço nesse horário para algum dos dias escolhidos. Remova-a antes.', 409);
     }
 
     const linhas = [];
@@ -86,7 +86,7 @@ async function remover(req, res, next) {
       .select('faixas_preco.*', 'quadras.nome as nome_quadra')
       .first();
     if (!faixa) {
-      throw new AppError('Faixa de preco nao encontrada', 404);
+      throw new AppError('Faixa de preço não encontrada', 404);
     }
     await db('faixas_preco').where({ id: faixa.id }).del();
     await historicoService.registrar(

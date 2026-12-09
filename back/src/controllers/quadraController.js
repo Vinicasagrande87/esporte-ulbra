@@ -22,7 +22,7 @@ async function buscar(req, res, next) {
   try {
     const quadra = await db('quadras').where({ id: req.params.id }).first(); // busca pelo id da url
     if (!quadra) {
-      throw new AppError('Quadra nao encontrada', 404);
+      throw new AppError('Quadra não encontrada', 404);
     }
     return res.json(quadra);
   } catch (erro) {
@@ -36,7 +36,7 @@ async function criar(req, res, next) {
     const { nome, tipo_esporte, valor_hora, descricao, foto_url } = req.body; // dados do formulario
 
     if (!nome || !tipo_esporte || valor_hora === undefined || valor_hora === '' || Number(valor_hora) < 0) {
-      throw new AppError('Nome, tipo de esporte e valor por hora sao obrigatorios', 400);
+      throw new AppError('Nome, tipo de esporte e valor por hora são obrigatórios', 400);
     }
 
     const [{ id }] = await db('quadras')
@@ -69,7 +69,7 @@ async function atualizar(req, res, next) {
 
     const quadra = await db('quadras').where({ id: req.params.id }).first(); // confirma que existe
     if (!quadra) {
-      throw new AppError('Quadra nao encontrada', 404);
+      throw new AppError('Quadra não encontrada', 404);
     }
 
     await db('quadras').where({ id: req.params.id }).update({
@@ -107,7 +107,7 @@ async function desativar(req, res, next) {
   try {
     const quadra = await db('quadras').where({ id: req.params.id }).first(); // confirma que existe
     if (!quadra) {
-      throw new AppError('Quadra nao encontrada', 404);
+      throw new AppError('Quadra não encontrada', 404);
     }
 
     await db('quadras').where({ id: req.params.id }).update({ ativa: false }); // so marca como inativa

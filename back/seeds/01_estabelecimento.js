@@ -6,7 +6,7 @@ exports.seed = async function (knex) {
   // Insere o complexo esportivo padrao
   await knex('estabelecimentos').insert({
     id: 1, // fixa o id para os outros seeds poderem referenciar
-    nome: 'Complexo Esportivo Central', // nome de exibicao
+    nome: 'Complexo Esportivo Ulbra', // nome de exibicao
     endereco: 'Rua das Quadras, 123', // endereco de exemplo
   });
 };

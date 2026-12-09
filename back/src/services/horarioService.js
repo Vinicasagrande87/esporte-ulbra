@@ -31,10 +31,10 @@ async function horarioDoDia(db, quadraId, data) {
 async function validarDentroDoHorario(db, quadraId, data, horaInicio, horaFim) {
   const horario = await horarioDoDia(db, quadraId, data);
   if (!horario.aberto) {
-    throw new AppError(`A quadra nao funciona nesta data (${horario.motivo})`, 400);
+    throw new AppError(`A quadra não funciona nesta data (${horario.motivo})`, 400);
   }
   if (horaInicio < horario.abertura || horaFim > horario.fechamento) {
-    throw new AppError(`Fora do horario de funcionamento (${horario.abertura} as ${horario.fechamento})`, 400);
+    throw new AppError(`Fora do horário de funcionamento (${horario.abertura} às ${horario.fechamento})`, 400);
   }
   return horario;
 }
@@ -46,7 +46,7 @@ function validarDiasSemana(dias) {
   }
   for (const dia of dias) {
     if (!Number.isInteger(dia.dia_semana) || dia.dia_semana < 0 || dia.dia_semana > 6) {
-      throw new AppError('dia_semana deve ser um numero entre 0 (domingo) e 6 (sabado)', 400);
+      throw new AppError('dia_semana deve ser um número entre 0 (domingo) e 6 (sábado)', 400);
     }
     if (!dia.aberto) {
       continue;

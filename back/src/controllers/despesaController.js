@@ -37,13 +37,13 @@ async function criar(req, res, next) {
     const { categoria, descricao, valor, data } = req.body; // dados do formulario
 
     if (!categoria || !valor || !data) {
-      throw new AppError('categoria, valor e data sao obrigatorios', 400);
+      throw new AppError('categoria, valor e data são obrigatórios', 400);
     }
     if (!['agua', 'luz', 'funcionarios', 'outro'].includes(categoria)) {
       throw new AppError('categoria deve ser "agua", "luz", "funcionarios" ou "outro"', 400);
     }
     if (CATEGORIAS_COM_COMPROVANTE_OBRIGATORIO.includes(categoria) && !req.file) {
-      throw new AppError('Anexe o comprovante (PDF ou foto da conta) para despesas de agua/luz', 400);
+      throw new AppError('Anexe o comprovante (PDF ou foto da conta) para despesas de água/luz', 400);
     }
 
     // Se veio um arquivo (multer preenche req.file), monta a URL publica para servir depois
@@ -72,7 +72,7 @@ async function atualizar(req, res, next) {
   try {
     const despesa = await db('despesas').where({ id: req.params.id }).first(); // confirma que existe
     if (!despesa) {
-      throw new AppError('Despesa nao encontrada', 404);
+      throw new AppError('Despesa não encontrada', 404);
     }
 
     const { categoria, descricao, valor, data } = req.body; // campos editaveis
@@ -81,7 +81,7 @@ async function atualizar(req, res, next) {
     const categoriaFinal = categoria ?? despesa.categoria;
 
     if (CATEGORIAS_COM_COMPROVANTE_OBRIGATORIO.includes(categoriaFinal) && !comprovanteUrl) {
-      throw new AppError('Anexe o comprovante (PDF ou foto da conta) para despesas de agua/luz', 400);
+      throw new AppError('Anexe o comprovante (PDF ou foto da conta) para despesas de água/luz', 400);
     }
 
     await db('despesas').where({ id: req.params.id }).update({
@@ -105,7 +105,7 @@ async function remover(req, res, next) {
   try {
     const despesa = await db('despesas').where({ id: req.params.id }).first(); // confirma que existe
     if (!despesa) {
-      throw new AppError('Despesa nao encontrada', 404);
+      throw new AppError('Despesa não encontrada', 404);
     }
     await db('despesas').where({ id: req.params.id }).del(); // apaga o registro
     return res.status(204).send(); // 204 = sucesso sem conteudo

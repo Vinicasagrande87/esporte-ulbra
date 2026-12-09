@@ -9,7 +9,7 @@ const ESTABELECIMENTO_ID = 1; // unico estabelecimento por enquanto
 async function buscarConfiguracao() {
   const estabelecimento = await db('estabelecimentos').where({ id: ESTABELECIMENTO_ID }).first();
   if (!estabelecimento) {
-    throw new AppError('Estabelecimento nao encontrado', 404);
+    throw new AppError('Estabelecimento não encontrado', 404);
   }
   return {
     nome: estabelecimento.nome,
@@ -36,15 +36,15 @@ async function atualizar(req, res, next) {
 
     const percentual = Number(percentual_sinal);
     if (percentual_sinal == null || Number.isNaN(percentual) || percentual < 0 || percentual > 100) {
-      throw new AppError('percentual_sinal deve ser um numero entre 0 e 100', 400);
+      throw new AppError('percentual_sinal deve ser um número entre 0 e 100', 400);
     }
     const horas = Number(horas_expiracao_pendente ?? 0);
     if (!Number.isInteger(horas) || horas < 0 || horas > 720) {
-      throw new AppError('horas_expiracao_pendente deve ser um numero inteiro entre 0 e 720', 400);
+      throw new AppError('horas_expiracao_pendente deve ser um número inteiro entre 0 e 720', 400);
     }
     const whatsappDigitos = whatsapp ? String(whatsapp).replace(/\D/g, '') : '';
     if (whatsappDigitos && (whatsappDigitos.length < 10 || whatsappDigitos.length > 13)) {
-      throw new AppError('WhatsApp deve ter DDD e numero (ex: 51 99999-9999)', 400);
+      throw new AppError('WhatsApp deve ter DDD e número (ex: 51 99999-9999)', 400);
     }
 
     await db('estabelecimentos').where({ id: ESTABELECIMENTO_ID }).update({

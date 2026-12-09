@@ -29,7 +29,7 @@ async function salvarSemana(req, res, next) {
 
     const quadra = await db('quadras').where({ id: req.params.quadraId }).first();
     if (!quadra) {
-      throw new AppError('Quadra nao encontrada', 404);
+      throw new AppError('Quadra não encontrada', 404);
     }
     const quadras = aplicar_todas ? await db('quadras').select('id', 'nome') : [quadra];
 
@@ -95,7 +95,7 @@ async function criarExcecao(req, res, next) {
     if (quadra_id) {
       const quadra = await db('quadras').where({ id: quadra_id }).first();
       if (!quadra) {
-        throw new AppError('Quadra nao encontrada', 404);
+        throw new AppError('Quadra não encontrada', 404);
       }
       nomeQuadra = quadra.nome;
     }
@@ -134,7 +134,7 @@ async function removerExcecao(req, res, next) {
   try {
     const excecao = await db('excecoes_horario').where({ id: req.params.id }).first();
     if (!excecao) {
-      throw new AppError('Excecao nao encontrada', 404);
+      throw new AppError('Exceção não encontrada', 404);
     }
     await db('excecoes_horario').where({ id: excecao.id }).del();
     await historicoService.registrar(

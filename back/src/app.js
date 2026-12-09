@@ -28,7 +28,7 @@ if (process.env.VERCEL) {
     } catch (erro) {
       migracao = null; // tenta de novo na proxima requisicao
       console.error('Falha ao aplicar migrations', erro);
-      return res.status(503).json({ erro: 'Servico temporariamente indisponivel' });
+      return res.status(503).json({ erro: 'Serviço temporariamente indisponível' });
     }
   });
 }

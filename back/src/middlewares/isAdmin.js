@@ -3,7 +3,7 @@
 function isAdmin(req, res, next) {
   // Se nao existe usuario na requisicao, o middleware "auth" nao rodou antes (erro de uso)
   if (!req.usuario) {
-    return res.status(401).json({ erro: 'Usuario nao autenticado' });
+    return res.status(401).json({ erro: 'Usuário não autenticado' });
   }
 
   // Se o usuario nao for admin, nega o acesso

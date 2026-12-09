@@ -8,6 +8,7 @@ import { QuadraService } from '../../core/services/quadra.service';
 import { Quadra } from '../../core/models/quadra.model';
 import { FotoEsporteComponent } from '../../shared/foto-esporte/foto-esporte.component';
 import { moeda } from '../../shared/formatos';
+import { nomeEsporte } from '../../shared/esporte-visual';
 
 @Component({
   selector: 'app-quadras-lista',
@@ -19,6 +20,7 @@ import { moeda } from '../../shared/formatos';
 export class QuadrasListaPage implements OnInit {
   quadras = signal<Quadra[]>([]);
   moeda = moeda;
+  nomeEsporte = nomeEsporte;
 
   constructor(private quadraService: QuadraService) {}
 

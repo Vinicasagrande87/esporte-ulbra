@@ -13,6 +13,7 @@ import { Quadra } from '../../core/models/quadra.model';
 import { Disponibilidade, SlotHorario } from '../../core/models/reserva.model';
 import { FotoEsporteComponent } from '../../shared/foto-esporte/foto-esporte.component';
 import { DIAS_SEMANA_CURTO, dataCurta, diaDaSemana, hojeISO, mensagemErro, moeda, somarDias } from '../../shared/formatos';
+import { nomeEsporte } from '../../shared/esporte-visual';
 
 // Quantos dias aparecem na faixa de escolha rapida (o resto pelo campo "outra data")
 const DIAS_NA_FAIXA = 14;
@@ -55,6 +56,7 @@ export class QuadraDetalhePage implements OnInit {
 
   // Formatadores expostos ao template
   moeda = moeda;
+  nomeEsporte = nomeEsporte;
   dataCurta = dataCurta;
 
   slotsVisiveis = computed(() => (this.disponibilidade()?.slots ?? []).filter((s) => !s.passado));

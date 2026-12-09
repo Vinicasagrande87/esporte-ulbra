@@ -30,13 +30,13 @@ async function disponibilidade(req, res, next) {
   try {
     const { quadra_id, data } = req.query;
     if (!quadra_id || !data) {
-      throw new AppError('quadra_id e data sao obrigatorios', 400);
+      throw new AppError('quadra_id e data são obrigatórios', 400);
     }
     dataHora.validarData(data);
 
     const quadra = await db('quadras').where({ id: quadra_id }).first();
     if (!quadra) {
-      throw new AppError('Quadra nao encontrada', 404);
+      throw new AppError('Quadra não encontrada', 404);
     }
 
     await reservaService.expirarPendentes(db);
@@ -70,7 +70,7 @@ async function criarPublica(req, res, next) {
   try {
     const { quadra_id, data, hora_inicio, hora_fim, nome, telefone } = req.body;
     if (!quadra_id || !data || !hora_inicio || !hora_fim) {
-      throw new AppError('quadra_id, data, hora_inicio e hora_fim sao obrigatorios', 400);
+      throw new AppError('quadra_id, data, hora_inicio e hora_fim são obrigatórios', 400);
     }
 
     await reservaService.expirarPendentes(db); // libera horarios de pendentes vencidas antes de checar conflito
@@ -94,7 +94,7 @@ async function buscarPublica(req, res, next) {
     await reservaService.expirarPendentes(db);
     const reserva = await reservaService.consultaDetalhada(db).where('reservas.codigo', req.params.codigo).first();
     if (!reserva) {
-      throw new AppError('Reserva nao encontrada', 404);
+      throw new AppError('Reserva não encontrada', 404);
     }
     return res.json(reservaParaCliente(reserva));
   } catch (erro) {
@@ -168,7 +168,7 @@ async function criar(req, res, next) {
   try {
     const { quadra_id, data, hora_inicio, hora_fim, nome, telefone, mensalista_id, valor_cobrado, observacao } = req.body;
     if (!quadra_id || !data || !hora_inicio || !hora_fim) {
-      throw new AppError('quadra_id, data, hora_inicio e hora_fim sao obrigatorios', 400);
+      throw new AppError('quadra_id, data, hora_inicio e hora_fim são obrigatórios', 400);
     }
 
     const reserva = await reservaService.criarReserva(
@@ -197,7 +197,7 @@ async function criarLote(req, res, next) {
   try {
     const { mensalista_id, quadra_id, hora_inicio, hora_fim, datas, valor_cobrado } = req.body;
     if (!mensalista_id || !quadra_id || !hora_inicio || !hora_fim) {
-      throw new AppError('mensalista_id, quadra_id, hora_inicio e hora_fim sao obrigatorios', 400);
+      throw new AppError('mensalista_id, quadra_id, hora_inicio e hora_fim são obrigatórios', 400);
     }
 
     const resultado = await reservaService.criarLoteMensalista(

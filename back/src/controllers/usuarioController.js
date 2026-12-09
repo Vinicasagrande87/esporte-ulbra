@@ -41,14 +41,14 @@ async function criar(req, res, next) {
       throw new AppError('Informe o nome', 400);
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      throw new AppError('Email invalido', 400);
+      throw new AppError('Email inválido', 400);
     }
     validarSenha(senha);
     if (!PAPEIS.includes(role)) {
       throw new AppError('Papel deve ser "admin" ou "funcionario"', 400);
     }
     if (await db('usuarios').where({ email }).first()) {
-      throw new AppError('Ja existe um usuario com este email', 409);
+      throw new AppError('Já existe um usuário com este email', 409);
     }
 
     const [{ id }] = await db('usuarios')
@@ -74,13 +74,13 @@ async function atualizar(req, res, next) {
   try {
     const usuario = await db('usuarios').where({ id: req.params.id }).first();
     if (!usuario || !PAPEIS.includes(usuario.role)) {
-      throw new AppError('Usuario nao encontrado', 404);
+      throw new AppError('Usuário não encontrado', 404);
     }
 
     const { nome, role, ativo, senha } = req.body;
     const ehProprio = usuario.id === req.usuario.id;
     if (ehProprio && (ativo === false || (role && role !== 'admin'))) {
-      throw new AppError('Voce nao pode desativar nem rebaixar o seu proprio acesso', 400);
+      throw new AppError('Você não pode desativar nem rebaixar o seu próprio acesso', 400);
     }
     if (role && !PAPEIS.includes(role)) {
       throw new AppError('Papel deve ser "admin" ou "funcionario"', 400);
@@ -112,7 +112,7 @@ async function atualizar(req, res, next) {
     if (vaiDeixarDeSerAdminAtivo) {
       const { total } = await db('usuarios').where({ role: 'admin', ativo: true }).count('id as total').first();
       if (Number(total) <= 1) {
-        throw new AppError('E preciso manter pelo menos um administrador ativo', 400);
+        throw new AppError('É preciso manter pelo menos um administrador ativo', 400);
       }
     }
 

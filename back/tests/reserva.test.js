@@ -259,7 +259,7 @@ describe('Mensalistas', () => {
     expect(lote.status).toBe(201);
     expect(lote.body.criadas).toHaveLength(3);
     expect(lote.body.criadas[0]).toMatchObject({ status: 'confirmada', valor_cobrado: 70, nome_cliente: 'Time do Pedro Alves' });
-    expect(lote.body.puladas).toEqual([{ data: '2099-06-17', motivo: expect.stringContaining('Ja existe') }]);
+    expect(lote.body.puladas).toEqual([{ data: '2099-06-17', motivo: expect.stringContaining('Já existe') }]);
 
     const resumo = await request(app).get('/api/mensalistas').set('Authorization', `Bearer ${token}`).query({ mes: '2099-06' });
     expect(resumo.body[0]).toMatchObject({ reservas_mes: 3, total_mes: 210, pago_mes: 0, a_receber_mes: 210 });

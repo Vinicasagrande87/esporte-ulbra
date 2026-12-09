@@ -20,7 +20,7 @@ async function criar(req, res, next) {
     const { nome, salario } = req.body;
 
     if (!nome || !salario) {
-      throw new AppError('Nome e salario sao obrigatorios', 400);
+      throw new AppError('Nome e salário são obrigatórios', 400);
     }
 
     const [{ id }] = await db('funcionarios')
@@ -43,7 +43,7 @@ async function atualizar(req, res, next) {
   try {
     const funcionario = await db('funcionarios').where({ id: req.params.id }).first();
     if (!funcionario) {
-      throw new AppError('Funcionario nao encontrado', 404);
+      throw new AppError('Funcionário não encontrado', 404);
     }
 
     const { nome, salario, ativo } = req.body;
@@ -68,7 +68,7 @@ async function desativar(req, res, next) {
   try {
     const funcionario = await db('funcionarios').where({ id: req.params.id }).first();
     if (!funcionario) {
-      throw new AppError('Funcionario nao encontrado', 404);
+      throw new AppError('Funcionário não encontrado', 404);
     }
 
     await db('funcionarios').where({ id: req.params.id }).update({ ativo: false });

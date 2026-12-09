@@ -24,13 +24,13 @@ async function criar(req, res, next) {
     const { quadra_id, data_inicio, data_fim, tipo, descricao, valor_gasto } = req.body; // dados do formulario
 
     if (!quadra_id || !data_inicio || !data_fim || !tipo) {
-      throw new AppError('quadra_id, data_inicio, data_fim e tipo sao obrigatorios', 400);
+      throw new AppError('quadra_id, data_inicio, data_fim e tipo são obrigatórios', 400);
     }
     if (!['preventiva', 'corretiva'].includes(tipo)) {
       throw new AppError('tipo deve ser "preventiva" ou "corretiva"', 400);
     }
     if (data_inicio > data_fim) {
-      throw new AppError('data_inicio nao pode ser depois de data_fim', 400);
+      throw new AppError('data_inicio não pode ser depois de data_fim', 400);
     }
 
     const [{ id }] = await db('manutencoes')
@@ -64,7 +64,7 @@ async function atualizar(req, res, next) {
   try {
     const manutencao = await db('manutencoes').where({ id: req.params.id }).first(); // confirma que existe
     if (!manutencao) {
-      throw new AppError('Manutencao nao encontrada', 404);
+      throw new AppError('Manutenção não encontrada', 404);
     }
 
     const { data_inicio, data_fim, tipo, descricao, valor_gasto } = req.body; // campos editaveis
@@ -90,7 +90,7 @@ async function remover(req, res, next) {
   try {
     const manutencao = await db('manutencoes').where({ id: req.params.id }).first(); // confirma que existe
     if (!manutencao) {
-      throw new AppError('Manutencao nao encontrada', 404);
+      throw new AppError('Manutenção não encontrada', 404);
     }
     await db('manutencoes').where({ id: req.params.id }).del(); // apaga o registro
     return res.status(204).send(); // 204 = sucesso sem conteudo

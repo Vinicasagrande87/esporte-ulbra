@@ -78,7 +78,7 @@ async function atualizar(req, res, next) {
   try {
     const atual = await db('mensalistas').where({ id: req.params.id }).first();
     if (!atual) {
-      throw new AppError('Mensalista nao encontrado', 404);
+      throw new AppError('Mensalista não encontrado', 404);
     }
 
     const dados = dadosDoCorpo({

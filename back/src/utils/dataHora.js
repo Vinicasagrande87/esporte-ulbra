@@ -45,7 +45,7 @@ function validarData(data, campo = 'data') {
   }
   const convertida = new Date(`${data}T00:00:00Z`);
   if (Number.isNaN(convertida.getTime()) || convertida.toISOString().slice(0, 10) !== data) {
-    throw new AppError(`${campo} invalida`, 400);
+    throw new AppError(`${campo} inválida`, 400);
   }
 }
 

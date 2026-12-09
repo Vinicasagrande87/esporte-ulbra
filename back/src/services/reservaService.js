@@ -73,7 +73,7 @@ function validarFormatoHorario(data, horaInicio, horaFim) {
   dataHora.validarHora(horaInicio, 'hora_inicio'); // HH:MM, senao a comparacao como texto falha ("7:00" > "10:00")
   dataHora.validarHora(horaFim, 'hora_fim', { permitirMeiaNoite: true });
   if (horaInicio >= horaFim) {
-    throw new AppError('Horario de inicio deve ser anterior ao horario de fim', 400); // regra 3
+    throw new AppError('Horário de início deve ser anterior ao horário de fim', 400); // regra 3
   }
 }
 
@@ -86,10 +86,10 @@ async function validarQuadraAtiva(db, quadraId, { travar = false } = {}) {
   }
   const quadra = await consulta.first();
   if (!quadra) {
-    throw new AppError('Quadra nao encontrada', 404);
+    throw new AppError('Quadra não encontrada', 404);
   }
   if (!quadra.ativa) {
-    throw new AppError('Quadra esta inativa e nao pode ser reservada', 400);
+    throw new AppError('Quadra está inativa e não pode ser reservada', 400);
   }
   return quadra;
 }
@@ -102,7 +102,7 @@ async function verificarManutencao(db, quadraId, data) {
     .andWhere('data_fim', '>=', data)
     .first();
   if (manutencao) {
-    throw new AppError('Quadra esta em manutencao nesta data', 409);
+    throw new AppError('Quadra está em manutenção nesta data', 409);
   }
 }
 
@@ -118,7 +118,7 @@ async function verificarConflitoHorario(db, quadraId, data, horaInicio, horaFim,
     consulta = consulta.andWhere('id', '!=', ignorarReservaId);
   }
   if (await consulta.first()) {
-    throw new AppError('Ja existe uma reserva para este horario nesta quadra', 409);
+    throw new AppError('Já existe uma reserva para este horário nesta quadra', 409);
   }
 }
 
@@ -126,7 +126,7 @@ async function verificarConflitoHorario(db, quadraId, data, horaInicio, horaFim,
 async function validarAgenda(db, { quadraId, data, horaInicio, horaFim, permitirPassado, ignorarReservaId = null }) {
   validarFormatoHorario(data, horaInicio, horaFim);
   if (!permitirPassado && `${data} ${horaInicio}` < agoraTexto()) {
-    throw new AppError('Nao e possivel reservar um horario no passado', 400); // regra 2
+    throw new AppError('Não é possível reservar um horário no passado', 400); // regra 2
   }
   const quadra = await validarQuadraAtiva(db, quadraId, { travar: true });
   await horarioService.validarDentroDoHorario(db, quadraId, data, horaInicio, horaFim); // regra 4
@@ -139,7 +139,7 @@ async function validarAgenda(db, { quadraId, data, horaInicio, horaFim, permitir
 function validarValorInformado(valor) {
   const numero = Number(valor);
   if (Number.isNaN(numero) || numero < 0) {
-    throw new AppError('valor_cobrado deve ser um numero maior ou igual a zero', 400);
+    throw new AppError('valor_cobrado deve ser um número maior ou igual a zero', 400);
   }
   return Number(numero.toFixed(2));
 }
@@ -193,7 +193,7 @@ function consultaDetalhada(db) {
 async function buscarDetalhada(db, id) {
   const reserva = await consultaDetalhada(db).where('reservas.id', id).first();
   if (!reserva) {
-    throw new AppError('Reserva nao encontrada', 404);
+    throw new AppError('Reserva não encontrada', 404);
   }
   return reserva;
 }
@@ -217,11 +217,11 @@ async function criarReservaNaTransacao(db, dados, usuario) {
   let nomeCliente;
   if (mensalistaId) {
     if (!ehEquipe) {
-      throw new AppError('So a equipe reserva para mensalistas', 403);
+      throw new AppError('Só a equipe reserva para mensalistas', 403);
     }
     const mensalista = await db('mensalistas').where({ id: mensalistaId }).first();
     if (!mensalista || !mensalista.ativo) {
-      throw new AppError('Mensalista nao encontrado ou inativo', 404);
+      throw new AppError('Mensalista não encontrado ou inativo', 404);
     }
     nomeCliente = mensalista.nome;
   } else {
@@ -239,7 +239,7 @@ async function criarReservaNaTransacao(db, dados, usuario) {
       .first();
     if (Number(total) >= LIMITE_PENDENTES_POR_TELEFONE) {
       throw new AppError(
-        `Este telefone ja tem ${LIMITE_PENDENTES_POR_TELEFONE} reservas aguardando confirmacao. Aguarde a confirmacao antes de reservar mais`,
+        `Este telefone já tem ${LIMITE_PENDENTES_POR_TELEFONE} reservas aguardando confirmação. Aguarde a confirmação antes de reservar mais`,
         429
       );
     }
@@ -297,7 +297,7 @@ async function criarLoteMensalista(db, dados, usuario) {
     throw new AppError('Escolha pelo menos uma data', 400);
   }
   if (datas.length > 62) {
-    throw new AppError('No maximo 62 datas por vez', 400);
+    throw new AppError('No máximo 62 datas por vez', 400);
   }
 
   const criadas = [];
@@ -305,7 +305,7 @@ async function criarLoteMensalista(db, dados, usuario) {
   for (const data of [...new Set(datas)].sort()) {
     try {
       if (data < dataHora.hoje()) {
-        throw new AppError('Data ja passou', 400);
+        throw new AppError('Data já passou', 400);
       }
       criadas.push(
         await criarReserva(db, { quadraId, data, horaInicio, horaFim, mensalistaId, valorCobrado }, usuario)
@@ -325,7 +325,7 @@ async function atualizarReserva(db, reservaId, campos, usuario) {
   return emTransacao(db, async (trx) => {
     const atual = await buscarDetalhada(trx, reservaId);
     if (atual.status === 'cancelada') {
-      throw new AppError('Reserva cancelada nao pode ser alterada', 409);
+      throw new AppError('Reserva cancelada não pode ser alterada', 409);
     }
 
     const novo = {
@@ -386,7 +386,7 @@ async function atualizarReserva(db, reservaId, campos, usuario) {
 async function cancelarReserva(db, reservaId, usuario, motivo = null) {
   const reserva = await buscarDetalhada(db, reservaId);
   if (reserva.status === 'cancelada') {
-    throw new AppError('Esta reserva ja esta cancelada', 409);
+    throw new AppError('Esta reserva já está cancelada', 409);
   }
 
   const motivoFinal = motivo ? String(motivo).slice(0, 200) : reserva.status === 'pendente' ? 'recusada pela equipe' : 'cancelada pela equipe';
@@ -406,7 +406,7 @@ async function cancelarReserva(db, reservaId, usuario, motivo = null) {
 async function cancelarPorCodigo(db, codigo) {
   const reserva = await consultaDetalhada(db).where('reservas.codigo', codigo).first();
   if (!reserva) {
-    throw new AppError('Reserva nao encontrada', 404);
+    throw new AppError('Reserva não encontrada', 404);
   }
   if (reserva.status !== 'pendente') {
     throw new AppError(
@@ -417,7 +417,7 @@ async function cancelarPorCodigo(db, codigo) {
     );
   }
   if (`${reserva.data} ${reserva.hora_inicio}` < agoraTexto()) {
-    throw new AppError('Nao e possivel cancelar uma reserva que ja comecou ou ja passou', 400);
+    throw new AppError('Não é possível cancelar uma reserva que já começou ou já passou', 400);
   }
 
   await db('reservas')
@@ -436,7 +436,7 @@ async function cancelarPorCodigo(db, codigo) {
 async function confirmarReserva(db, reservaId, usuario) {
   const reserva = await buscarDetalhada(db, reservaId);
   if (reserva.status !== 'pendente') {
-    throw new AppError(`So e possivel confirmar reserva pendente (esta ${reserva.status})`, 409);
+    throw new AppError(`Só é possível confirmar reserva pendente (está ${reserva.status})`, 409);
   }
 
   await db('reservas').where({ id: reserva.id }).update({ status: 'confirmada', updated_at: db.fn.now() });
@@ -455,7 +455,7 @@ async function atualizarPagamento(db, reservaId, { status_pagamento, forma_pagam
     throw new AppError('status_pagamento deve ser "pendente" ou "pago"', 400);
   }
   if (forma_pagamento != null && (typeof forma_pagamento !== 'string' || forma_pagamento.length > 50)) {
-    throw new AppError('forma_pagamento deve ser um texto de ate 50 caracteres', 400);
+    throw new AppError('forma_pagamento deve ser um texto de até 50 caracteres', 400);
   }
 
   const reserva = await buscarDetalhada(db, reservaId);
@@ -508,7 +508,7 @@ async function gradeDoDia(db, quadra, data) {
     aberto: horario.aberto && !manutencao,
     abertura: horario.abertura,
     fechamento: horario.fechamento,
-    motivo: manutencao ? 'Quadra em manutencao' : horario.motivo,
+    motivo: manutencao ? 'Quadra em manutenção' : horario.motivo,
     emManutencao: Boolean(manutencao),
     slots,
     reservas,

@@ -22,6 +22,31 @@ const MAPA_VISUAL: Record<string, VisualEsporte> = {
 const VISUAL_PADRAO: VisualEsporte = { cor: '#92949c', icone: 'generico', foto: null };
 
 // Normaliza o texto (minusculo, sem acento) e devolve a cor/icone/foto correspondente
+// Nome bonito do esporte para mostrar ao cliente (o cadastro pode estar sem acento, ex: "volei")
+const NOMES: Record<string, string> = {
+  volei: 'Vôlei',
+  futsal: 'Futsal',
+  basquete: 'Basquete',
+  tenis: 'Tênis',
+  futevolei: 'Futevôlei',
+  futvolei: 'Futevôlei',
+  beach_tenis: 'Beach Tênis',
+  beachtenis: 'Beach Tênis',
+};
+
+function chaveEsporte(tipoEsporte: string): string {
+  return (tipoEsporte || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .trim()
+    .replace(/s+/g, '_');
+}
+
+export function nomeEsporte(tipoEsporte: string): string {
+  return NOMES[chaveEsporte(tipoEsporte)] || tipoEsporte;
+}
+
 export function visualEsporte(tipoEsporte: string): VisualEsporte {
   const chave = (tipoEsporte || '')
     .toLowerCase()

@@ -30,14 +30,14 @@ async function login(req, res, next) {
     const { email, senha } = req.body;
 
     if (!email || !senha) {
-      throw new AppError('Email e senha sao obrigatorios', 400);
+      throw new AppError('Email e senha são obrigatórios', 400);
     }
 
     const usuario = await db('usuarios').where({ email: String(email).trim().toLowerCase() }).first();
     // Mesma mensagem para email inexistente, senha errada ou conta sem acesso: nao revela qual foi
     const senhaValida = usuario ? await bcrypt.compare(senha, usuario.senha_hash) : false;
     if (!usuario || !senhaValida || !usuario.ativo || !['admin', 'funcionario'].includes(usuario.role)) {
-      throw new AppError('Email ou senha invalidos', 401);
+      throw new AppError('Email ou senha inválidos', 401);
     }
 
     return res.json({ usuario: dadosPublicos(usuario), token: gerarToken(usuario) });

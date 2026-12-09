@@ -158,7 +158,7 @@ async function montarRelatorio(tipo, inicio, fim) {
     }));
   }
 
-  throw new AppError(`Relatorio desconhecido: ${tipo}`, 400);
+  throw new AppError(`Relatório desconhecido: ${tipo}`, 400);
 }
 
 // GET /relatorios/completo?data_inicio=&data_fim=&tipos=resumo,faturamento,... (tipos vazio = todos)
@@ -174,7 +174,7 @@ async function completo(req, res, next) {
     const pedidos = req.query.tipos ? String(req.query.tipos).split(',').filter(Boolean) : TIPOS;
     const desconhecido = pedidos.find((t) => !TIPOS.includes(t));
     if (desconhecido) {
-      throw new AppError(`Relatorio desconhecido: ${desconhecido}`, 400);
+      throw new AppError(`Relatório desconhecido: ${desconhecido}`, 400);
     }
 
     await funcionarioService.gerarDespesasDoMes(); // garante a folha do mes atual antes de somar

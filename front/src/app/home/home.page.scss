@@ -426,6 +426,21 @@ a:focus-visible {
     max-width: 720px;
   }
 
+  // A foto acompanha a coluna em vez de esticar na largura da tela: esticada ate ~1900px ela
+  // era ampliada e cortada pelo object-fit e virava um close gigante
+  .hero {
+    max-width: 720px;
+    height: 400px;
+    margin: 24px auto 0;
+    border-radius: 24px;
+    border: 1px solid rgba(226, 182, 122, 0.35);
+  }
+
+  .hero-conteudo {
+    padding-left: 28px;
+    padding-right: 28px;
+  }
+
   .hero-chamada h1 {
     font-size: 52px;
   }

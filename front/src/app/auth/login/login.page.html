@@ -5,16 +5,20 @@
     <p class="subtitulo">Acesso restrito à coordenação e aos funcionários do complexo.</p>
 
     <form [formGroup]="formulario" (ngSubmit)="entrar()">
-      <ion-list>
-        <ion-item>
-          <ion-input label="Email" labelPlacement="stacked" type="email" formControlName="email" autocomplete="username"></ion-input>
-        </ion-item>
-        <ion-item>
-          <ion-input label="Senha" labelPlacement="stacked" type="password" formControlName="senha" autocomplete="current-password">
-            <ion-input-password-toggle slot="end"></ion-input-password-toggle>
-          </ion-input>
-        </ion-item>
-      </ion-list>
+      <!-- Campos nativos (nao ion-input): aparecem em qualquer navegador -->
+      <label class="campo-site">
+        <span>Email</span>
+        <input type="email" formControlName="email" autocomplete="username" inputmode="email" />
+      </label>
+      <label class="campo-site">
+        <span>Senha</span>
+        <span class="com-botao">
+          <input [type]="mostrarSenha() ? 'text' : 'password'" formControlName="senha" autocomplete="current-password" />
+          <button type="button" class="ver-senha" (click)="mostrarSenha.set(!mostrarSenha())" [attr.aria-label]="mostrarSenha() ? 'Esconder senha' : 'Mostrar senha'">
+            <ion-icon [name]="mostrarSenha() ? 'eye-off-outline' : 'eye-outline'"></ion-icon>
+          </button>
+        </span>
+      </label>
 
       <p class="mensagem-erro" *ngIf="erro()">{{ erro() }}</p>
 

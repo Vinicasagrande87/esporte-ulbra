@@ -30,6 +30,8 @@ import {
   trashOutline,
   walletOutline,
   waterOutline,
+  eyeOutline,
+  eyeOffOutline,
 } from 'ionicons/icons';
 
 export function registrarIcones(): void {
@@ -61,5 +63,7 @@ export function registrarIcones(): void {
     'trash-outline': trashOutline,
     'wallet-outline': walletOutline,
     'water-outline': waterOutline,
+    'eye-outline': eyeOutline,
+    'eye-off-outline': eyeOffOutline,
   });
 }

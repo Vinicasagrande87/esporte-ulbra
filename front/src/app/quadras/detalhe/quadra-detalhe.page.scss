@@ -87,9 +87,13 @@ $verde-escuro: #053830;
 .faixa-dias {
   display: flex;
   gap: 8px;
-  overflow-x: auto;
+  overflow-x: auto; // continua rolando de lado (dedo, trackpad, shift+roda)
   padding-bottom: 6px;
-  scrollbar-width: thin;
+  scrollbar-width: none; // esconde a barra de rolagem (Firefox)
+
+  &::-webkit-scrollbar {
+    display: none; // esconde a barra de rolagem (Chrome, Edge, Safari)
+  }
 }
 
 .dia {
@@ -281,12 +285,11 @@ $verde-escuro: #053830;
 }
 
 .formulario {
-  background: transparent;
-  margin-bottom: 8px;
+  margin: 4px 0 8px;
 }
 
 .ajuda {
-  margin: 4px 16px 8px;
+  margin: -8px 2px 12px;
   font-size: 0.8rem;
   color: #ffb4b4;
 }

@@ -98,29 +98,31 @@
             }
           </div>
 
-          <ion-list class="formulario">
-            <ion-item>
-              <ion-input label="Nome completo" labelPlacement="stacked" [(ngModel)]="nome" autocomplete="name" placeholder="Ex: Maria da Silva"></ion-input>
-            </ion-item>
+          <!-- Campos nativos (nao ion-input): aparecem em qualquer navegador, sem depender dos componentes do Ionic -->
+          <div class="formulario">
+            <label class="campo-site">
+              <span>Nome completo</span>
+              <input type="text" autocomplete="name" placeholder="Ex: Maria da Silva" maxlength="120" [(ngModel)]="nome" />
+            </label>
             @if (nome && !nomeValido) {
               <p class="ajuda">Informe nome e sobrenome.</p>
             }
-            <ion-item>
-              <ion-input
-                label="Telefone (WhatsApp)"
-                labelPlacement="stacked"
+            <label class="campo-site">
+              <span>Telefone (WhatsApp)</span>
+              <input
                 type="tel"
                 inputmode="tel"
                 autocomplete="tel"
                 placeholder="(51) 99999-9999"
+                maxlength="15"
                 [ngModel]="telefone"
                 (ngModelChange)="aoDigitarTelefone($event)"
-              ></ion-input>
-            </ion-item>
+              />
+            </label>
             @if (telefone && !telefoneValido) {
               <p class="ajuda">Informe o telefone com DDD.</p>
             }
-          </ion-list>
+          </div>
 
           @if (erroEnvio()) {
             <p class="aviso erro">{{ erroEnvio() }}</p>

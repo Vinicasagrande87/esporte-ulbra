@@ -82,3 +82,66 @@ a {
 
 // Telas da area da equipe (/admin)
 @import "theme/admin";
+
+// Campo de formulario nativo do site (formulario da reserva e login da equipe).
+// Usado no lugar do ion-input para aparecer em qualquer navegador, sem depender dos componentes do Ionic.
+.campo-site {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 14px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+
+  input {
+    width: 100%;
+    min-height: 48px;
+    padding: 12px 14px;
+    font: inherit;
+    font-size: 1rem;
+    font-weight: 400;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.22);
+    border: 1px solid rgba(226, 182, 122, 0.35);
+    border-radius: 12px;
+    outline: none;
+    color-scheme: dark;
+    box-sizing: border-box;
+    transition: border-color 0.15s ease;
+
+    &::placeholder {
+      color: rgba(255, 255, 255, 0.45);
+    }
+
+    &:focus {
+      border-color: #e2b67a;
+      box-shadow: 0 0 0 3px rgba(226, 182, 122, 0.2);
+    }
+  }
+
+  .com-botao {
+    position: relative;
+    display: block;
+
+    input {
+      padding-right: 48px;
+    }
+  }
+
+  .ver-senha {
+    position: absolute;
+    top: 50%;
+    right: 4px;
+    transform: translateY(-50%);
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    background: transparent;
+    border: 0;
+    color: #e2b67a;
+    font-size: 20px;
+    cursor: pointer;
+  }
+}

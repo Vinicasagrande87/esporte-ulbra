@@ -18,6 +18,7 @@ import { LogoUlbraComponent } from '../../shared/logo-ulbra/logo-ulbra.component
 export class LoginPage {
   erro = signal<string | null>(null);
   carregando = signal(false);
+  mostrarSenha = signal(false);
 
   private fb = inject(NonNullableFormBuilder);
   private authService = inject(AuthService);

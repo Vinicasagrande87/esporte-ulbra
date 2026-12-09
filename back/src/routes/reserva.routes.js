@@ -5,14 +5,20 @@ const reservaController = require('../controllers/reservaController');
 const auth = require('../middlewares/auth'); // exige token valido
 const authOpcional = require('../middlewares/authOpcional'); // preenche req.usuario se vier token, mas nao exige
 const isEquipe = require('../middlewares/isEquipe'); // admin ou funcionario
+const { limitar } = require('../middlewares/limiteTentativas'); // trava contra abuso das rotas publicas
+
+// Pedidos do site: no maximo 10 por hora do mesmo IP (evita alguem lotar a agenda com pedidos falsos)
+const limitePedidos = limitar({ prefixo: 'reserva-publica', maximo: 10, janelaMinutos: 60, mensagem: 'Muitos pedidos seguidos. Tente de novo mais tarde ou fale com o complexo pelo WhatsApp.' });
+// Consultas pelo link: no maximo 60 a cada 10 minutos do mesmo IP (evita adivinhar codigos de reserva)
+const limiteConsultas = limitar({ prefixo: 'reserva-link', maximo: 60, janelaMinutos: 10, mensagem: 'Muitas consultas seguidas. Aguarde alguns minutos.' });
 
 const router = express.Router();
 
 // Publicas
 router.get('/disponibilidade', authOpcional, reservaController.disponibilidade); // equipe recebe os detalhes
-router.post('/publica', reservaController.criarPublica); // cliente avulso: nasce pendente
-router.get('/publica/:codigo', reservaController.buscarPublica); // link de acompanhamento
-router.patch('/publica/:codigo/cancelar', reservaController.cancelarPublica); // cliente desiste (so pendente)
+router.post('/publica', limitePedidos, reservaController.criarPublica); // cliente avulso: nasce pendente
+router.get('/publica/:codigo', limiteConsultas, reservaController.buscarPublica); // link de acompanhamento
+router.patch('/publica/:codigo/cancelar', limiteConsultas, reservaController.cancelarPublica); // cliente desiste (so pendente)
 
 // Equipe
 router.use(auth, isEquipe);

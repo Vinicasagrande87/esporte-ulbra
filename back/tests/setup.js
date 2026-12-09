@@ -11,6 +11,7 @@ async function prepararBanco() {
 // Limpa todas as tabelas entre um teste e outro, respeitando a ordem por causa das foreign keys
 // (tabelas "filhas" primeiro, "pais" por ultimo)
 async function limparBanco() {
+  await db('tentativas_acesso').del();
   await db('historico').del();
   await db('reservas').del(); // depende de quadras, usuarios, mensalistas e reservas_recorrentes
   await db('reservas_recorrentes').del();

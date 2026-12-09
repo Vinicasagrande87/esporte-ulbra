@@ -8,11 +8,8 @@ import { DespesaService } from '../../core/services/despesa.service';
 import { ProfissionalService } from '../../core/services/gestao.service';
 import { CategoriaDespesa, Despesa } from '../../core/models/despesa.model';
 import { Profissional } from '../../core/models/gestao.model';
-import { environment } from '../../../environments/environment';
 import { dataBR, diasDoMes, hojeISO, mensagemErro, mesPorExtenso, moeda, somarMeses } from '../../shared/formatos';
 
-// Endereco base da API (sem o "/api" final), usado para montar o link do comprovante
-const ORIGEM_API = environment.apiUrl.replace(/\/api$/, '');
 
 const NOMES_CATEGORIA: Record<CategoriaDespesa, string> = { agua: 'Água', luz: 'Luz', funcionarios: 'Profissionais', outro: 'Outras' };
 
@@ -75,8 +72,21 @@ export class FinanceiroPage {
     this.arquivo = (evento.target as HTMLInputElement).files?.[0] ?? null;
   }
 
-  linkComprovante(despesa: Despesa): string | null {
-    return despesa.comprovante_url ? `${ORIGEM_API}${despesa.comprovante_url}` : null;
+  abrirComprovante(despesa: Despesa): void {
+    if (!despesa.comprovante_url) return;
+    const aba = window.open('', '_blank'); // abre ja no clique, para o navegador nao bloquear
+    this.despesaService.baixarComprovante(despesa.comprovante_url).subscribe({
+      next: (arquivo) => {
+        const url = URL.createObjectURL(arquivo);
+        if (aba) aba.location.href = url;
+        else window.location.href = url;
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      },
+      error: (erro) => {
+        aba?.close();
+        this.erro.set(mensagemErro(erro));
+      },
+    });
   }
 
   salvarDespesa(): void {

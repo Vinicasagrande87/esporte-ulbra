@@ -4,15 +4,30 @@
 const path = require('path'); // monta o caminho absoluto da pasta de uploads
 const express = require('express'); // framework web
 const cors = require('cors'); // libera chamadas vindas do front (Angular/Ionic) rodando em outra porta
+const helmet = require('helmet'); // cabecalhos de seguranca HTTP
+const auth = require('./middlewares/auth');
+const isAdmin = require('./middlewares/isAdmin');
 const rotas = require('./routes'); // todas as rotas da API agrupadas
 
 const app = express(); // cria a instancia da aplicacao
 
-// CORS: se CORS_ORIGIN estiver definido (ex: "https://meu-front.vercel.app", varios separados por virgula),
-// so essas origens podem chamar a API pelo navegador; sem a variavel, libera todas (dev local)
-const origensPermitidas = process.env.CORS_ORIGIN?.split(',').map((origem) => origem.trim()).filter(Boolean);
-app.use(cors(origensPermitidas?.length ? { origin: origensPermitidas } : undefined));
-app.use(express.json()); // faz o parse automatico do corpo das requisicoes em JSON
+// Cabecalhos de seguranca (HSTS, nosniff, sem embutir a API em outro site, etc.) e sem o
+// cabecalho "X-Powered-By: Express", que so ajudaria um atacante a saber o que roda aqui
+app.disable('x-powered-by');
+app.use(helmet({ crossOriginResourcePolicy: { policy: 'same-site' } }));
+
+// CORS: so o site oficial chama a API pelo navegador. CORS_ORIGIN (varias separadas por virgula)
+// substitui a lista; em producao, sem a variavel, vale a lista abaixo; em dev local libera todas.
+const ORIGENS_PRODUCAO = [
+  'https://esporte-ulbra.vercel.app',
+  'https://esporte-ulbra-casagrande1.vercel.app',
+  'https://front-flax-seven.vercel.app',
+  'https://esporte.ulbra.br',
+];
+const origensDaVariavel = process.env.CORS_ORIGIN?.split(',').map((origem) => origem.trim()).filter(Boolean);
+const origensPermitidas = origensDaVariavel?.length ? origensDaVariavel : process.env.VERCEL ? ORIGENS_PRODUCAO : null;
+app.use(cors(origensPermitidas ? { origin: origensPermitidas } : undefined));
+app.use(express.json({ limit: '100kb' })); // parse do JSON, recusando corpos gigantes
 
 // Na Vercel, aplica as migrations pendentes antes da primeira requisicao de cada instancia: assim
 // um deploy com mudanca de banco nao depende de ninguem rodar "npm run migrate" a mao. O knex usa
@@ -33,8 +48,10 @@ if (process.env.VERCEL) {
   });
 }
 
-// Serve os comprovantes de despesa (PDF/foto da conta) enviados via upload
-app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+// Comprovantes de despesa (PDF/foto da conta): so o admin logado consegue abrir
+const comprovantes = express.static(path.join(__dirname, '../uploads'), { dotfiles: 'deny', index: false });
+app.use('/uploads', auth, isAdmin, comprovantes);
+app.use('/api/uploads', auth, isAdmin, comprovantes); // mesmo conteudo; por aqui o front manda o token sozinho
 
 app.use('/api', rotas); // todas as rotas da API ficam sob o prefixo /api
 

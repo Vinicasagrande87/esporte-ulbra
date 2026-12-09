@@ -13,7 +13,7 @@ function lerToken(req) {
     return null;
   }
   try {
-    return jwt.verify(token, process.env.JWT_SECRET);
+    return jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] }); // so aceita o algoritmo que o login usa
   } catch (erro) {
     return null; // token invalido, expirado ou adulterado
   }

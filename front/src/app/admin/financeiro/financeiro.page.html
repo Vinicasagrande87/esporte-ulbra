@@ -68,8 +68,8 @@
                 <td>{{ d.descricao || '-' }}</td>
                 <td>{{ moeda(d.valor) }}</td>
                 <td>
-                  @if (linkComprovante(d); as link) {
-                    <a [href]="link" target="_blank" rel="noopener">Abrir</a>
+                  @if (d.comprovante_url) {
+                    <ion-button size="small" fill="clear" (click)="abrirComprovante(d)">Abrir</ion-button>
                   } @else {
                     -
                   }

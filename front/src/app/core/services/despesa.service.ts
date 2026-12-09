@@ -11,6 +11,11 @@ export class DespesaService {
 
   constructor(private http: HttpClient) {}
 
+  // Baixa o comprovante com o token do admin (o arquivo nao abre para quem so tiver o link)
+  baixarComprovante(caminho: string): Observable<Blob> {
+    return this.http.get(`${environment.apiUrl}${caminho}`, { responseType: 'blob' });
+  }
+
   // GET /despesas - lista despesas, com filtro opcional de periodo
   listar(filtro: { data_inicio?: string; data_fim?: string } = {}): Observable<Despesa[]> {
     let params = new HttpParams();

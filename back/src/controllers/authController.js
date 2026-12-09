@@ -27,6 +27,12 @@ async function registrar(req, res, next) {
       // telefone e obrigatorio: e por ele que o admin combina o sinal e confirma a reserva
       throw new AppError('Nome, email, telefone e senha sao obrigatorios', 400); // validacao basica de entrada
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw new AppError('Email invalido', 400);
+    }
+    if (String(senha).length < 6) {
+      throw new AppError('A senha deve ter pelo menos 6 caracteres', 400); // mesmo minimo exigido no formulario do front
+    }
 
     const existente = await db('usuarios').where({ email }).first(); // verifica se o email ja existe
     if (existente) {

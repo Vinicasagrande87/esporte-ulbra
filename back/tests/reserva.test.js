@@ -233,6 +233,70 @@ describe('POST /api/reservas', () => {
 
     expect(resposta.status).toBe(400); // 400 = requisicao invalida (data no passado)
   });
+
+  it('usa o horario de Brasilia para decidir o que e passado (servidor da Vercel roda em UTC)', async () => {
+    // 19:00 em UTC = 16:00 em Brasilia: reservar as 18:00 do mesmo dia ainda e futuro
+    jest.useFakeTimers({ now: new Date('2026-12-08T19:00:00Z'), doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'clearImmediate', 'queueMicrotask'] });
+    try {
+      const cliente = await criarUsuario({ role: 'cliente' });
+      const quadra = await criarQuadra();
+      const token = gerarTokenTeste(cliente);
+
+      const futura = await request(app)
+        .post('/api/reservas')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ quadra_id: quadra.id, data: '2026-12-08', hora_inicio: '18:00', hora_fim: '19:00' });
+      expect(futura.status).toBe(201);
+
+      const passada = await request(app)
+        .post('/api/reservas')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ quadra_id: quadra.id, data: '2026-12-08', hora_inicio: '15:00', hora_fim: '16:00' });
+      expect(passada.status).toBe(400);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('rejeita horario fora do formato HH:MM e data inexistente', async () => {
+    const cliente = await criarUsuario({ role: 'cliente' });
+    const quadra = await criarQuadra();
+    const token = gerarTokenTeste(cliente);
+
+    const semZero = await request(app)
+      .post('/api/reservas')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '7:00', hora_fim: '10:00' });
+    expect(semZero.status).toBe(400);
+
+    const dataInexistente = await request(app)
+      .post('/api/reservas')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ quadra_id: quadra.id, data: '2099-02-31', hora_inicio: '10:00', hora_fim: '11:00' });
+    expect(dataInexistente.status).toBe(400);
+  });
+
+  it('limita quantas reservas pendentes um cliente pode acumular', async () => {
+    const cliente = await criarUsuario({ role: 'cliente' });
+    const quadra = await criarQuadra();
+    const token = gerarTokenTeste(cliente);
+
+    for (let hora = 8; hora < 18; hora++) { // 10 reservas pendentes = o limite
+      const inicio = `${String(hora).padStart(2, '0')}:00`;
+      const fim = `${String(hora + 1).padStart(2, '0')}:00`;
+      const criada = await request(app)
+        .post('/api/reservas')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: inicio, hora_fim: fim });
+      expect(criada.status).toBe(201);
+    }
+
+    const excedente = await request(app)
+      .post('/api/reservas')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '18:00', hora_fim: '19:00' });
+    expect(excedente.status).toBe(429);
+  });
 });
 
 describe('PATCH /api/reservas/:id/cancelar', () => {
@@ -290,6 +354,46 @@ describe('PATCH /api/reservas/:id/cancelar', () => {
       .set('Authorization', `Bearer ${tokenAdmin}`);
 
     expect(resposta.status).toBe(200); // admin pode cancelar reserva de qualquer cliente
+  });
+
+  it('nao cancela de novo uma reserva ja cancelada', async () => {
+    const cliente = await criarUsuario({ role: 'cliente' });
+    const quadra = await criarQuadra();
+    const token = gerarTokenTeste(cliente);
+
+    const criada = await request(app)
+      .post('/api/reservas')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ quadra_id: quadra.id, data: DATA_FUTURA, hora_inicio: '14:00', hora_fim: '15:00' });
+    await request(app).patch(`/api/reservas/${criada.body.id}/cancelar`).set('Authorization', `Bearer ${token}`);
+
+    const resposta = await request(app)
+      .patch(`/api/reservas/${criada.body.id}/cancelar`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(resposta.status).toBe(409);
+  });
+
+  it('cliente nao cancela reserva que ja passou', async () => {
+    const cliente = await criarUsuario({ role: 'cliente' });
+    const quadra = await criarQuadra();
+    const token = gerarTokenTeste(cliente);
+    const [id] = await db('reservas').insert({ // inserida direto: pela API nao da para criar no passado
+      quadra_id: quadra.id,
+      usuario_id: cliente.id,
+      data: '2020-01-01',
+      hora_inicio: '10:00',
+      hora_fim: '11:00',
+      status: 'confirmada',
+      status_pagamento: 'pago',
+      valor_cobrado: 100,
+    });
+
+    const resposta = await request(app)
+      .patch(`/api/reservas/${id}/cancelar`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(resposta.status).toBe(400);
   });
 });
 

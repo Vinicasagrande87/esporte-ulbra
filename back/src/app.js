@@ -8,7 +8,10 @@ const rotas = require('./routes'); // todas as rotas da API agrupadas
 
 const app = express(); // cria a instancia da aplicacao
 
-app.use(cors()); // habilita CORS para todas as origens (ajustar em producao se necessario)
+// CORS: se CORS_ORIGIN estiver definido (ex: "https://meu-front.vercel.app", varios separados por virgula),
+// so essas origens podem chamar a API pelo navegador; sem a variavel, libera todas (dev local)
+const origensPermitidas = process.env.CORS_ORIGIN?.split(',').map((origem) => origem.trim()).filter(Boolean);
+app.use(cors(origensPermitidas?.length ? { origin: origensPermitidas } : undefined));
 app.use(express.json()); // faz o parse automatico do corpo das requisicoes em JSON
 
 // Serve os comprovantes de despesa (PDF/foto da conta) enviados via upload

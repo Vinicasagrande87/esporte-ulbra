@@ -60,8 +60,28 @@ export class AuthService {
     this.usuarioSignal.set(null); // limpa o estado reativo
   }
 
-  // Diz se existe uma sessao ativa (usado pelo guard de autenticacao)
+  // Diz se existe uma sessao ativa (usado pelo guard de autenticacao).
+  // Token vencido conta como deslogado: limpa a sessao em vez de esperar a API responder 401.
   estaLogado(): boolean {
-    return this.obterToken() !== null;
+    const token = this.obterToken();
+    if (!token) {
+      return false;
+    }
+    if (this.tokenExpirado(token)) {
+      this.logout();
+      return false;
+    }
+    return true;
+  }
+
+  // Le o campo "exp" (segundos desde 1970) do payload do JWT, sem validar assinatura (isso e papel da API)
+  private tokenExpirado(token: string): boolean {
+    try {
+      const payloadBase64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      const payload = JSON.parse(atob(payloadBase64));
+      return typeof payload.exp === 'number' && payload.exp * 1000 <= Date.now();
+    } catch {
+      return true; // token ilegivel: trata como invalido
+    }
   }
 }

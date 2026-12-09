@@ -194,6 +194,10 @@ async function atualizarPagamento(req, res, next) {
     if (!['pendente', 'pago'].includes(status_pagamento)) {
       throw new AppError('status_pagamento deve ser "pendente" ou "pago"', 400);
     }
+    // forma_pagamento e texto livre (dinheiro, pix, cartao...), mas opcional e curto
+    if (forma_pagamento != null && (typeof forma_pagamento !== 'string' || forma_pagamento.length > 50)) {
+      throw new AppError('forma_pagamento deve ser um texto de ate 50 caracteres', 400);
+    }
 
     const reserva = await db('reservas').where({ id: req.params.id }).first(); // confirma que existe
     if (!reserva) {

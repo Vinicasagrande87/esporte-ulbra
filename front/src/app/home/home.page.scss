@@ -108,29 +108,6 @@ a:focus-visible {
   letter-spacing: 0.5px;
 }
 
-// Pilula de 40px; o ::after amplia a area de toque para 44px sem mudar o desenho
-.botao-entrar {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  height: 40px;
-  padding: 0 18px;
-  border-radius: 999px;
-  border: 1px solid rgba(226, 182, 122, 0.6);
-  background: rgba(5, 56, 48, 0.55);
-  backdrop-filter: blur(6px);
-  color: #fff;
-  font-weight: 600;
-  font-size: 14px;
-  text-decoration: none;
-
-  &::after {
-    content: '';
-    position: absolute;
-    inset: -2px;
-  }
-}
-
 .rotulo {
   display: block;
   font-size: 12px;
@@ -145,31 +122,7 @@ a:focus-visible {
   font-size: 40px;
   font-weight: 700;
   line-height: 1.02;
-  margin-bottom: 22px;
-}
-
-.botao-reservar {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 52px;
-  padding: 0 24px;
-  border-radius: 14px;
-  background: $dourado;
-  color: $texto-sobre-dourado;
-  font-weight: 700;
-  font-size: 16px;
-  text-decoration: none;
-  box-shadow: 0 8px 24px rgba(5, 56, 48, 0.45);
-  transition: transform 0.15s ease, background 0.15s ease;
-
-  &:hover {
-    background: #e9c48f;
-  }
-
-  &:active {
-    transform: scale(0.98);
-  }
+  margin-bottom: 0;
 }
 
 // ---------------------------------------------------------------- CONTEUDO

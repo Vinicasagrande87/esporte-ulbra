@@ -55,9 +55,10 @@ export class LoginPage {
         const destino = this.voltar?.startsWith('/admin') ? this.voltar : '/admin/painel';
         this.router.navigateByUrl(destino);
       },
-      error: () => {
+      error: (falha) => {
         this.carregando.set(false);
-        this.erro.set('Email ou senha inválidos.');
+        // 429 = trava por excesso de tentativas: mostra o aviso do servidor ("aguarde 15 minutos")
+        this.erro.set(falha?.status === 429 ? falha.error?.erro || 'Muitas tentativas. Aguarde 15 minutos.' : 'Email ou senha inválidos.');
       },
     });
   }

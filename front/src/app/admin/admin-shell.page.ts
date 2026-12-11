@@ -23,6 +23,7 @@ const ITENS: ItemMenu[] = [
   { titulo: 'Mensalistas', icone: 'people-outline', link: '/admin/mensalistas', soAdmin: false, grupo: 'Reservas' },
   { titulo: 'Quadras, preços e horários', icone: 'basketball-outline', link: '/admin/quadras', soAdmin: true, grupo: 'Gestão' },
   { titulo: 'Feriados e datas especiais', icone: 'today-outline', link: '/admin/datas-especiais', soAdmin: true, grupo: 'Gestão' },
+  { titulo: 'Eventos', icone: 'flag-outline', link: '/admin/eventos', soAdmin: true, grupo: 'Gestão' },
   { titulo: 'Manutenções', icone: 'construct-outline', link: '/admin/manutencoes', soAdmin: true, grupo: 'Gestão' },
   { titulo: 'Despesas e profissionais', icone: 'wallet-outline', link: '/admin/financeiro', soAdmin: true, grupo: 'Gestão' },
   { titulo: 'Relatórios (PDF)', icone: 'document-text-outline', link: '/admin/relatorios', soAdmin: true, grupo: 'Gestão' },

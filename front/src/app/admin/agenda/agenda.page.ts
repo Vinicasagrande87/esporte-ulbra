@@ -115,7 +115,7 @@ export class AgendaPage {
   }
 
   clicar(coluna: ColunaAgenda, slot: SlotHorario | undefined): void {
-    if (!slot) return;
+    if (!slot || slot.evento) return; // horario de evento: gerenciado na tela Eventos
     if (slot.reserva) {
       this.reservaAberta.set(slot.reserva);
       return;
@@ -139,7 +139,7 @@ export class AgendaPage {
     const slots = form.coluna.slots;
     const inicio = slots.findIndex((s) => s.hora_inicio === form.horaInicio);
     const opcoes: number[] = [];
-    for (let i = inicio; i < slots.length && !slots[i].reserva; i++) {
+    for (let i = inicio; i < slots.length && !slots[i].reserva && !slots[i].evento; i++) {
       opcoes.push(i - inicio + 1);
     }
     return opcoes;

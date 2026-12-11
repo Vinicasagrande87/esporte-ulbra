@@ -20,6 +20,8 @@ async function limparBanco() {
   await db('excecoes_horario').del();
   await db('horarios_funcionamento').del();
   await db('manutencoes').del();
+  await db('evento_quadras').del();
+  await db('eventos').del();
   await db('despesas').del();
   await db('funcionarios').del();
   await db('quadras').del();

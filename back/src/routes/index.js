@@ -15,6 +15,7 @@ const relatorioRoutes = require('./relatorio.routes'); // relatorios para o PDF
 const configuracaoRoutes = require('./configuracao.routes'); // sinal, Pix, WhatsApp, expiracao
 const usuarioRoutes = require('./usuario.routes'); // logins da equipe
 const historicoRoutes = require('./historico.routes'); // historico de alteracoes
+const eventoRoutes = require('./evento.routes'); // eventos (quadras e estadio reservados pela Ulbra)
 
 const router = express.Router(); // roteador principal da API
 
@@ -32,5 +33,6 @@ router.use('/relatorios', relatorioRoutes);
 router.use('/configuracao', configuracaoRoutes);
 router.use('/usuarios', usuarioRoutes);
 router.use('/historico', historicoRoutes);
+router.use('/eventos', eventoRoutes);
 
 module.exports = router; // exporta o roteador principal

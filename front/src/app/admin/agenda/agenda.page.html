@@ -26,6 +26,7 @@
       <span><i class="cor pendente"></i> Aguardando confirmação</span>
       <span><i class="cor confirmada"></i> Confirmada</span>
       <span><i class="cor mensalista"></i> Mensalista</span>
+      <span><i class="cor evento"></i> Evento</span>
     </div>
 
     @if (erro()) {
@@ -73,6 +74,10 @@
                           <span class="nome">{{ r.nome_cliente }}</span>
                           <span class="detalhe">{{ r.hora_inicio }}–{{ r.hora_fim }} · {{ moeda(r.valor_cobrado) }}</span>
                         }
+                      </td>
+                    } @else if (s.evento) {
+                      <td class="celula evento" [title]="'Evento: ' + s.evento.nome">
+                        <span class="nome">{{ s.evento.nome }}</span>
                       </td>
                     } @else {
                       <td class="celula livre" [class.passado]="s.passado" (click)="clicar(coluna, s)">

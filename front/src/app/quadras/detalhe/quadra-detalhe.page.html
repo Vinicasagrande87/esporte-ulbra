@@ -72,7 +72,7 @@
                   (click)="alternarSlot(i)"
                 >
                   <span class="hora">{{ slot.hora_inicio }} – {{ slot.hora_fim }}</span>
-                  <span class="valor">{{ slot.livre ? moeda(slot.valor) : (slot.status === 'pendente' ? 'Reservado' : 'Ocupado') }}</span>
+                  <span class="valor">{{ slot.livre ? moeda(slot.valor) : (slot.status === 'evento' ? 'Evento' : slot.status === 'pendente' ? 'Reservado' : 'Ocupado') }}</span>
                 </button>
               }
             </div>

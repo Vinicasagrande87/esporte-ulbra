@@ -54,8 +54,8 @@ async function disponibilidade(req, res, next) {
         hora_fim: slot.hora_fim,
         valor: slot.valor,
         passado: slot.passado,
-        livre: !slot.reserva && !slot.passado && grade.aberto,
-        status: slot.reserva?.status ?? null, // "pendente" | "confirmada" | null
+        livre: !slot.reserva && !slot.evento && !slot.passado && grade.aberto,
+        status: slot.evento ? 'evento' : slot.reserva?.status ?? null, // "pendente" | "confirmada" | "evento" | null
         reserva: ehEquipe ? slot.reserva : undefined,
       })),
     });

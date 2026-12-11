@@ -74,8 +74,9 @@ export interface SlotHorario {
   valor: number;
   passado: boolean;
   livre?: boolean; // so na disponibilidade publica
-  status?: StatusReserva | null;
+  status?: StatusReserva | 'evento' | null;
   reserva?: Reserva | null; // so para a equipe
+  evento?: { id: number; nome: string } | null; // horario reservado para um evento da Ulbra
 }
 
 // Resposta da disponibilidade de uma quadra num dia

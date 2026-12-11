@@ -56,6 +56,11 @@ export const routes: Routes = [
         loadComponent: () => import('./admin/datas-especiais/datas-especiais.page').then((m) => m.DatasEspeciaisPage),
       },
       {
+        path: 'eventos',
+        canActivate: [adminGuard],
+        loadComponent: () => import('./admin/eventos/eventos.page').then((m) => m.EventosPage),
+      },
+      {
         path: 'manutencoes',
         canActivate: [adminGuard],
         loadComponent: () => import('./admin/manutencoes/manutencoes.page').then((m) => m.ManutencoesPage),

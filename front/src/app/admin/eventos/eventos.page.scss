@@ -1,0 +1,49 @@
+.titulo-locais {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin: 16px 0 8px;
+}
+
+.locais {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.local {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(226, 182, 122, 0.3);
+  cursor: pointer;
+  user-select: none;
+
+  input {
+    width: 18px;
+    height: 18px;
+    accent-color: #e2b67a;
+    cursor: pointer;
+  }
+
+  &.marcado {
+    background: rgba(226, 182, 122, 0.15);
+    border-color: rgba(226, 182, 122, 0.7);
+  }
+
+  &.estadio span {
+    font-weight: 600;
+  }
+}
+
+.sucesso {
+  color: var(--ion-color-success);
+}
+
+.acoes {
+  white-space: nowrap;
+}

@@ -4,6 +4,7 @@
 // 3. hora_fim deve ser maior que hora_inicio
 // 4. a reserva precisa caber no horario de funcionamento da quadra naquele dia
 // 5. nao pode reservar quadra em periodo de manutencao
+// 5b. nao pode reservar horario de quadra reservada para um evento
 // 6. nao pode haver sobreposicao de horario na mesma quadra (conflito de agenda)
 // 7. cliente avulso nao tem conta: informa nome completo e telefone a cada reserva
 // 8. reserva do site nasce "pendente" e so vira "confirmada" quando a equipe confirma (ex: depois
@@ -22,6 +23,7 @@ const dataHora = require('../utils/dataHora'); // "agora"/"hoje" no fuso de Bras
 const horarioService = require('./horarioService');
 const precoService = require('./precoService');
 const historicoService = require('./historicoService');
+const eventoService = require('./eventoService');
 
 // Maximo de reservas futuras aguardando confirmacao para um mesmo telefone (regra 12)
 const LIMITE_PENDENTES_POR_TELEFONE = 5;
@@ -131,6 +133,7 @@ async function validarAgenda(db, { quadraId, data, horaInicio, horaFim, permitir
   const quadra = await validarQuadraAtiva(db, quadraId, { travar: true });
   await horarioService.validarDentroDoHorario(db, quadraId, data, horaInicio, horaFim); // regra 4
   await verificarManutencao(db, quadraId, data);
+  await eventoService.verificarEvento(db, quadraId, data, horaInicio, horaFim); // regra 5b
   await verificarConflitoHorario(db, quadraId, data, horaInicio, horaFim, ignorarReservaId);
   return quadra;
 }
@@ -484,6 +487,8 @@ async function gradeDoDia(db, quadra, data) {
     .where({ 'reservas.quadra_id': quadra.id, 'reservas.data': data })
     .andWhere('reservas.status', '!=', 'cancelada')
     .orderBy('reservas.hora_inicio');
+  const eventos = await eventoService.eventosDaQuadra(db, quadra.id, data);
+  const eventoDiaTodo = eventos.find((e) => !e.hora_inicio) || null;
 
   const slots = [];
   if (horario.aberto) {
@@ -494,24 +499,27 @@ async function gradeDoDia(db, quadra, data) {
       const horaInicio = dataHora.deMinutos(inicio);
       const horaFim = dataHora.deMinutos(inicio + 60);
       const reserva = reservas.find((r) => r.hora_inicio < horaFim && r.hora_fim > horaInicio) || null;
+      const evento = eventos.find((e) => eventoService.ocupaHorario(e, horaInicio, horaFim));
       slots.push({
         hora_inicio: horaInicio,
         hora_fim: horaFim,
         valor: precoService.valorDoIntervalo(faixas, quadra.valor_hora, horaInicio, horaFim),
         passado: `${data} ${horaInicio}` < agora,
         reserva,
+        evento: evento ? { id: evento.id, nome: evento.nome } : null,
       });
     }
   }
 
   return {
-    aberto: horario.aberto && !manutencao,
+    aberto: horario.aberto && !manutencao && !eventoDiaTodo,
     abertura: horario.abertura,
     fechamento: horario.fechamento,
-    motivo: manutencao ? 'Quadra em manutenção' : horario.motivo,
+    motivo: manutencao ? 'Quadra em manutenção' : eventoDiaTodo ? `Reservada para o evento "${eventoDiaTodo.nome}"` : horario.motivo,
     emManutencao: Boolean(manutencao),
     slots,
     reservas,
+    eventos,
   };
 }
 

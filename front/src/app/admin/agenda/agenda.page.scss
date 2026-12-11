@@ -59,6 +59,10 @@ $dourado: #e2b67a;
     &.mensalista {
       background: rgba(226, 182, 122, 0.6);
     }
+
+    &.evento {
+      background: rgba(130, 110, 255, 0.55);
+    }
   }
 }
 
@@ -165,6 +169,15 @@ $dourado: #e2b67a;
 
   &.mensalista {
     background: rgba(226, 182, 122, 0.35);
+  }
+
+  &.evento {
+    background: rgba(130, 110, 255, 0.3);
+    cursor: default;
+
+    .nome {
+      font-size: 0.75rem;
+    }
   }
 
   &.ocupada .detalhe {
